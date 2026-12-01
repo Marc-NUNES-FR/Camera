@@ -2,6 +2,7 @@ package org.fossify.camera.implementations
 
 import android.graphics.Bitmap
 import android.net.Uri
+import org.fossify.camera.models.PhotoSensor
 import org.fossify.camera.models.ResolutionOption
 import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.VideoQuality
@@ -26,6 +27,7 @@ interface CameraXPreviewListener {
     fun onTouchPreview()
     fun displaySelectedResolution(resolutionOption: ResolutionOption)
     fun displaySelectedVideoQuality(quality: VideoQuality, fps: Int?) {}
+    fun displaySelectedCustomPhotoResolution(width: Int, height: Int) {}
     fun showImageSizes(
         selectedResolution: ResolutionOption,
         resolutions: List<ResolutionOption>,
@@ -39,6 +41,18 @@ interface CameraXPreviewListener {
     fun onBarcodeDetected(barcode: ScannedBarcode) {}
     fun onPreviewSwipeLeft() {}
     fun onPreviewSwipeRight() {}
+
+    fun showPhotoQualityDialog(
+        sensors: List<PhotoSensor>,
+        selectedSensorId: String?,
+        formatLabels: List<String>,
+        maxFormatIndex: Int,
+        selectedFormatIndex: Int,
+        isCustomSelected: Boolean,
+        customWidth: Int,
+        customHeight: Int,
+        onApply: (sensorId: String?, formatIndex: Int, customWidth: Int, customHeight: Int, changed: Boolean) -> Unit,
+    ) {}
 
     fun showVideoQualityFpsDialog(
         selectedQuality: VideoQuality,

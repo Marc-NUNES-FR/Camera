@@ -13,6 +13,8 @@ import android.os.CountDownTimer
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.*
+import android.text.InputType
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
@@ -40,6 +42,7 @@ import org.fossify.camera.helpers.*
 import org.fossify.camera.implementations.CameraXInitializer
 import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
+import org.fossify.camera.models.PhotoSensor
 import org.fossify.camera.models.ResolutionOption
 import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.VideoQuality
@@ -65,6 +68,9 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
         private const val SHUTTER_DISABLED_ALPHA = 0.3f
         private const val SHAKE_TOLERANCE_DEGREES = 1f
+        private const val FORMAT_MAX = -2
+        private const val FORMAT_CUSTOM = -1
+        private const val MIN_CUSTOM_DIMENSION = 1
         private val SHUTTER_DEFAULT_COLOR = Color.WHITE
         private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
     }
@@ -1037,6 +1043,191 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                 onClick.invoke(id)
             }
         }
+    }
+
+    override fun displaySelectedCustomPhotoResolution(width: Int, height: Int) {
+        val label = "$width × $height"
+        binding.layoutTop.changeResolution.apply {
+            icon = null
+            isAllCaps = false
+            text = label
+            transitionName = "photo_custom_$label"
+        }
+    }
+
+    override fun showPhotoQualityDialog(
+        sensors: List<PhotoSensor>,
+        selectedSensorId: String?,
+        formatLabels: List<String>,
+        maxFormatIndex: Int,
+        selectedFormatIndex: Int,
+        isCustomSelected: Boolean,
+        customWidth: Int,
+        customHeight: Int,
+        onApply: (sensorId: String?, formatIndex: Int, customWidth: Int, customHeight: Int, changed: Boolean) -> Unit,
+    ) {
+        var pendingSensorId = selectedSensorId
+        var pendingFormatIndex = if (isCustomSelected) FORMAT_CUSTOM else selectedFormatIndex
+        var pendingCustomWidth = customWidth
+        var pendingCustomHeight = customHeight
+        val primaryColor = getProperPrimaryColor()
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val spacing = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val sensorButtons = linkedMapOf<String, MaterialButton>()
+        if (sensors.size > 1) {
+            val sensorRow = LinearLayout(this)
+            sensors.forEach { sensor ->
+                val button = createDialogOptionButton(sensorRow, sensor.label)
+                sensorButtons[sensor.cameraId] = button
+                sensorRow.addView(button)
+            }
+            container.addView(createDialogSectionLabel(getString(R.string.sensor), spacing))
+            container.addView(sensorRow)
+        }
+
+        val formatEntries = buildList {
+            if (maxFormatIndex >= 0) {
+                add(getString(R.string.max_quality) to FORMAT_MAX)
+            }
+            formatLabels.forEachIndexed { index, label -> add(label to index) }
+            add(getString(R.string.custom_resolution) to FORMAT_CUSTOM)
+        }
+
+        val formatButtons = linkedMapOf<Int, MaterialButton>()
+        val formatRow = LinearLayout(this)
+        formatEntries.forEach { (label, index) ->
+            val button = createDialogOptionButton(formatRow, label)
+            formatButtons[index] = button
+            formatRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.format), spacing))
+        container.addView(formatRow)
+
+        fun refreshStates() {
+            val defaultSensorId = sensors.firstOrNull()?.cameraId
+            sensorButtons.forEach { (cameraId, button) ->
+                val isSelected = cameraId == (pendingSensorId ?: defaultSensorId)
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor =
+                    ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+
+            formatButtons.forEach { (index, button) ->
+                val isSelected = index == pendingFormatIndex
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor =
+                    ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+        }
+
+        sensorButtons.forEach { (cameraId, button) ->
+            button.setOnClickListener {
+                pendingSensorId = cameraId
+                refreshStates()
+            }
+        }
+
+        formatButtons.forEach { (index, button) ->
+            button.setOnClickListener {
+                if (index == FORMAT_CUSTOM) {
+                    val previousFormatIndex = pendingFormatIndex
+                    showCustomResolutionDialog(
+                        width = pendingCustomWidth,
+                        height = pendingCustomHeight,
+                        onConfirm = { width, height ->
+                            pendingFormatIndex = FORMAT_CUSTOM
+                            pendingCustomWidth = width
+                            pendingCustomHeight = height
+                            refreshStates()
+                        },
+                        onCancel = {
+                            pendingFormatIndex = previousFormatIndex
+                            refreshStates()
+                        },
+                    )
+                } else {
+                    pendingFormatIndex = index
+                }
+                refreshStates()
+            }
+        }
+
+        refreshStates()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.photo_quality)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val pendingFormatKey = if (pendingFormatIndex == FORMAT_MAX) {
+                    maxFormatIndex
+                } else {
+                    pendingFormatIndex
+                }
+                val selectedFormatKey = if (isCustomSelected) FORMAT_CUSTOM else selectedFormatIndex
+                val changed = pendingSensorId != selectedSensorId ||
+                        pendingFormatKey != selectedFormatKey ||
+                        (pendingFormatIndex == FORMAT_CUSTOM &&
+                                (pendingCustomWidth != customWidth || pendingCustomHeight != customHeight))
+                onApply(
+                    pendingSensorId,
+                    pendingFormatKey.coerceAtLeast(0),
+                    pendingCustomWidth,
+                    pendingCustomHeight,
+                    changed
+                )
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showCustomResolutionDialog(
+        width: Int,
+        height: Int,
+        onConfirm: (Int, Int) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val widthInput = EditText(this).apply {
+            hint = getString(R.string.photo_width)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(width.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        val heightInput = EditText(this).apply {
+            hint = getString(R.string.photo_height)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(height.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        container.addView(widthInput)
+        container.addView(heightInput)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.custom_resolution)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val parsedWidth = widthInput.text.toString().toIntOrNull()
+                val parsedHeight = heightInput.text.toString().toIntOrNull()
+                if (parsedWidth == null || parsedHeight == null ||
+                    parsedWidth < MIN_CUSTOM_DIMENSION || parsedHeight < MIN_CUSTOM_DIMENSION
+                ) {
+                    toast(R.string.invalid_resolution)
+                    onCancel()
+                } else {
+                    onConfirm(parsedWidth, parsedHeight)
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ -> onCancel() }
+            .show()
     }
 
     override fun showVideoQualityFpsDialog(

@@ -61,6 +61,16 @@
     <string name="barcode_copy">Copy</string>
     <string name="barcode_open">Open</string>
     <string name="video_quality_and_frame_rate">Video quality &amp; frame rate</string>
+    <string name="photo_quality">Photo quality &amp; format</string>
+    <string name="sensor">Sensor</string>
+    <string name="main_sensor">Main</string>
+    <string name="max_quality">Max</string>
+    <string name="format">Format</string>
+    <string name="custom_resolution">Custom</string>
+    <string name="photo_width">Width</string>
+    <string name="photo_height">Height</string>
+    <string name="full_format">Full screen</string>
+    <string name="invalid_resolution">Enter a valid resolution</string>
     <string name="quality">Quality</string>
     <string name="frame_rate">Frame rate</string>
     <string name="scan">Scan</string>

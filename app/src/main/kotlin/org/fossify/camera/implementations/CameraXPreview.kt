@@ -3,6 +3,7 @@ package org.fossify.camera.implementations
 import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.SensorManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
@@ -91,7 +92,6 @@ import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.CaptureMode
 import org.fossify.camera.models.MediaOutput
 import org.fossify.camera.models.MySize
-import org.fossify.camera.models.ResolutionOption
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PERMISSION_ACCESS_FINE_LOCATION
@@ -118,6 +118,7 @@ class CameraXPreview(
         private const val BARCODE_ANALYSIS_HEIGHT = 1080
         private const val MIN_SWIPE_VELOCITY = 2000f
         private const val SWIPE_DIRECTION_RATIO = 2f
+        private const val NO_FORMAT_INDEX = -1
     }
 
     private val config = activity.config
@@ -228,7 +229,12 @@ class CameraXPreview(
 
         val resolution = if (isPhotoCapture) {
             imageQualityManager.getUserSelectedResolution(cameraSelector).also {
-                listener.displaySelectedResolution(it.toResolutionOption())
+                val isCustomResolution = config.customPhotoWidth > 0 && config.customPhotoHeight > 0
+                if (isCustomResolution) {
+                    listener.displaySelectedCustomPhotoResolution(it.width, it.height)
+                } else {
+                    listener.displaySelectedResolution(it.toResolutionOption())
+                }
             }
         } else {
             val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector).also {
@@ -249,6 +255,7 @@ class CameraXPreview(
         val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
+        val bindingCameraSelector = getBindingCameraSelector()
         camera = if (isFullSize) {
             val metrics = windowMetricsCalculator.computeCurrentWindowMetrics(activity).bounds
             val screenWidth = metrics.width()
@@ -262,13 +269,13 @@ class CameraXPreview(
 
             cameraProvider.bindToLifecycle(
                 activity,
-                cameraSelector,
+                bindingCameraSelector,
                 useCaseGroupBuilder.setViewPort(viewPort).build(),
             )
         } else {
             cameraProvider.bindToLifecycle(
                 activity,
-                cameraSelector,
+                bindingCameraSelector,
                 previewUseCase,
                 captureUseCase,
                 *listOfNotNull(analysisUseCase).toTypedArray(),
@@ -281,6 +288,30 @@ class CameraXPreview(
 
     override fun restartCamera() {
         startCamera()
+    }
+
+    private fun getBindingCameraSelector(): CameraSelector {
+        val sensorId = if (isPhotoCapture) config.photoSensorId else null
+        if (sensorId == null) {
+            return cameraSelector
+        }
+
+        val desiredFacing = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) {
+            CameraMetadata.LENS_FACING_FRONT
+        } else {
+            CameraMetadata.LENS_FACING_BACK
+        }
+
+        return CameraSelector.Builder()
+            .addCameraFilter { infos ->
+                val matched = infos.filter { it.cameraId == sensorId }
+                if (matched.isNotEmpty()) {
+                    matched
+                } else {
+                    infos.filter { it.lensFacing == desiredFacing }
+                }
+            }
+            .build()
     }
 
     private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
@@ -538,18 +569,54 @@ class CameraXPreview(
     }
 
     override fun showChangeResolution() {
-        val selectedResolution = if (isPhotoCapture) {
-            imageQualityManager.getUserSelectedResolution(cameraSelector).toResolutionOption()
+        if (isPhotoCapture) {
+            showPhotoQualityDialog()
         } else {
-            videoQualityManager.getUserSelectedQuality(cameraSelector).toResolutionOption()
-        }
-
-        if (!isPhotoCapture) {
             showVideoQualityFpsDialog()
-        } else {
-            val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
-                .map { it.toResolutionOption() }
-            showPhotoResolutionPicker(selectedResolution, resolutions)
+        }
+    }
+
+    private fun showPhotoQualityDialog() {
+        val sensors = imageQualityManager.getSensors(cameraSelector)
+        val selectedSensorId = config.photoSensorId?.takeIf { id -> sensors.any { it.cameraId == id } }
+        val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
+        val maxSize = imageQualityManager.getMaxResolution(cameraSelector)
+        val maxFormatIndex = maxSize
+            ?.let { size -> resolutions.indexOfFirst { it.pixels == size.pixels } }
+            ?.takeIf { it >= 0 } ?: NO_FORMAT_INDEX
+        val isCustomSelected = config.customPhotoWidth > 0 && config.customPhotoHeight > 0
+        val selectedFormatIndex = mediaSizeStore.getCurrentSizeIndex(true, isFrontCameraInUse())
+            .coerceIn(0, resolutions.lastIndex)
+
+        listener.showPhotoQualityDialog(
+            sensors = sensors,
+            selectedSensorId = selectedSensorId,
+            formatLabels = resolutions.map { size ->
+                if (size.isFullScreen) {
+                    activity.getString(R.string.full_format)
+                } else {
+                    size.getAspectRatio(activity.applicationContext)
+                }
+            },
+            maxFormatIndex = maxFormatIndex,
+            selectedFormatIndex = selectedFormatIndex,
+            isCustomSelected = isCustomSelected,
+            customWidth = config.customPhotoWidth,
+            customHeight = config.customPhotoHeight,
+        ) { sensorId, formatIndex, customWidth, customHeight, changed ->
+            if (changed) {
+                config.photoSensorId = sensorId
+                if (customWidth > 0 && customHeight > 0) {
+                    config.customPhotoWidth = customWidth
+                    config.customPhotoHeight = customHeight
+                } else {
+                    config.customPhotoWidth = 0
+                    config.customPhotoHeight = 0
+                    mediaSizeStore.storeSize(true, isFrontCameraInUse(), formatIndex)
+                }
+                currentRecording?.stop()
+                startCamera()
+            }
         }
     }
 
@@ -572,45 +639,6 @@ class CameraXPreview(
                 currentRecording?.stop()
                 startCamera()
             }
-        }
-    }
-
-    private fun showPhotoResolutionPicker(
-        selectedResolution: ResolutionOption,
-        resolutions: List<ResolutionOption>,
-    ) {
-        if (resolutions.size > 2) {
-            listener.showImageSizes(
-                selectedResolution = selectedResolution,
-                resolutions = resolutions,
-                isPhotoCapture = isPhotoCapture,
-                isFrontCamera = isFrontCameraInUse()
-            ) { index, changed ->
-                mediaSizeStore.storeSize(isPhotoCapture, isFrontCameraInUse(), index)
-                if (changed) {
-                    currentRecording?.stop()
-                    startCamera()
-                }
-            }
-        } else {
-            toggleResolutions(resolutions)
-        }
-    }
-
-    private fun toggleResolutions(resolutions: List<ResolutionOption>) {
-        if (resolutions.size >= 2) {
-            val currentIndex =
-                mediaSizeStore.getCurrentSizeIndex(isPhotoCapture, isFrontCameraInUse())
-
-            val nextIndex = if (currentIndex >= resolutions.lastIndex) {
-                0
-            } else {
-                currentIndex + 1
-            }
-
-            mediaSizeStore.storeSize(isPhotoCapture, isFrontCameraInUse(), nextIndex)
-            currentRecording?.stop()
-            startCamera()
         }
     }
 
