@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.abs
-import kotlin.math.min
 
 class LevelIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -24,7 +23,7 @@ class LevelIndicatorView @JvmOverloads constructor(
         private const val CROSSHAIR_LINE_WIDTH = 1.5f
         private const val CROSSHAIR_HALF_LENGTH = 10f
         private const val BAR_LENGTH_RATIO = 0.23f
-        private const val BAR_REST_OFFSET_RATIO = 0.07f
+        private const val BAR_REST_OFFSET_RATIO = 1f / (GRID_DIVISIONS * 2)
         private const val GRID_ALPHA = 64
         private const val WHITE_COLOR = Color.WHITE
         private val LEVEL_COLOR = Color.rgb(128, 230, 224)
@@ -62,9 +61,9 @@ class LevelIndicatorView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
 
-        val isLevel = isLevel()
-        drawLevelBar(canvas, cx, cy, isLevel)
-        drawCrosshair(canvas, cx, cy, isLevel)
+        val rollLevel = isRollLevel()
+        drawLevelBar(canvas, cx, cy, rollLevel)
+        drawCrosshair(canvas, cx, cy, isVertical())
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -100,14 +99,12 @@ class LevelIndicatorView @JvmOverloads constructor(
         canvas.drawLine(cx, cy - halfLength, cx, cy + halfLength, crosshairPaint)
     }
 
-    private fun pitchErrorDegrees(): Float {
-        val flatError = abs(pitchDegrees)
-        val uprightError = abs(abs(pitchDegrees) - PITCH_RANGE_DEGREES)
-        return min(flatError, uprightError)
+    fun isRollLevel(): Boolean {
+        return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES
     }
 
-    fun isLevel(): Boolean {
-        return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES && pitchErrorDegrees() <= LEVEL_TOLERANCE_DEGREES
+    fun isVertical(): Boolean {
+        return PITCH_RANGE_DEGREES - abs(pitchDegrees) <= LEVEL_TOLERANCE_DEGREES
     }
 
     fun onOrientationChanged(pitch: Float, roll: Float) {

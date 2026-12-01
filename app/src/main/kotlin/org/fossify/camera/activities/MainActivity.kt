@@ -377,8 +377,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         )
         mLevelIndicatorView = binding.levelIndicator
 
-        updateBarcodeScannerViews()
-
         setupPreviewImage(true)
         initFlashModeTransitionNames()
         initTimerModeTransitionNames()
@@ -1007,7 +1005,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                 return@runOnUiThread
             }
             val indicator = mLevelIndicatorView?.takeIf { it.isVisible }
-            val isLevel = indicator?.isLevel() == true && isInPhotoMode()
+            val isLevel = indicator?.isRollLevel() == true && isInPhotoMode()
             if (mIsShutterTintedGreen == isLevel) {
                 return@runOnUiThread
             }
@@ -1033,10 +1031,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mLevelSensorManager?.stop()
             resetShutterLevelTint()
         }
-    }
-
-    private fun updateBarcodeScannerViews() = binding.apply {
-        barcodeReticle.beVisibleIf(config.barcodeScanner)
     }
 
     private fun handleBarcodeScannerSettingChange() {
