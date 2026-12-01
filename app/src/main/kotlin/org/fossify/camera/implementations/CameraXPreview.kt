@@ -29,6 +29,7 @@ import androidx.camera.core.ImageCapture.FLASH_MODE_AUTO
 import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
 import androidx.camera.core.ImageCapture.FLASH_MODE_ON
 import androidx.camera.core.ImageCapture.Metadata
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture.OnImageCapturedCallback
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -69,6 +70,7 @@ import org.fossify.camera.extensions.toCameraSelector
 import org.fossify.camera.extensions.toCameraXFlashMode
 import org.fossify.camera.extensions.toCameraXQuality
 import org.fossify.camera.extensions.toLensFacing
+import org.fossify.camera.helpers.BarcodeAnalyzer
 import org.fossify.camera.helpers.BitmapUtils
 import org.fossify.camera.helpers.CameraErrorHandler
 import org.fossify.camera.helpers.FLASH_ALWAYS_ON
@@ -232,6 +234,7 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
+        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis() else null
 
         cameraProvider.unbindAll()
         camera = if (isFullSize) {
@@ -240,16 +243,15 @@ class CameraXPreview(
             val screenHeight = metrics.height()
             val viewPort = ViewPort.Builder(Rational(screenWidth, screenHeight), rotation).build()
 
-            val useCaseGroup = UseCaseGroup.Builder()
+            val useCaseGroupBuilder = UseCaseGroup.Builder()
                 .addUseCase(previewUseCase)
                 .addUseCase(captureUseCase)
-                .setViewPort(viewPort)
-                .build()
+            analysisUseCase?.let { useCaseGroupBuilder.addUseCase(it) }
 
             cameraProvider.bindToLifecycle(
                 activity,
                 cameraSelector,
-                useCaseGroup,
+                useCaseGroupBuilder.setViewPort(viewPort).build(),
             )
         } else {
             cameraProvider.bindToLifecycle(
@@ -257,11 +259,25 @@ class CameraXPreview(
                 cameraSelector,
                 previewUseCase,
                 captureUseCase,
+                *listOfNotNull(analysisUseCase).toTypedArray(),
             )
         }
         preview = previewUseCase
         setupZoomAndFocus()
         setFlashlightState(config.flashlightState)
+    }
+
+    override fun restartCamera() {
+        startCamera()
+    }
+
+    private fun buildImageAnalysis(): ImageAnalysis {
+        return ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .apply {
+                setAnalyzer(mainExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
+            }
     }
 
     private fun buildPreview(resolution: Size, rotation: Int): Preview {

@@ -37,8 +37,10 @@ import org.fossify.camera.implementations.CameraXInitializer
 import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.ResolutionOption
+import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.TimerMode
 import org.fossify.camera.views.FocusCircleView
+import org.fossify.camera.views.LevelIndicatorView
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import java.util.concurrent.TimeUnit
@@ -52,6 +54,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val MIN_SWIPE_DISTANCE_X = 100
         private const val TIMER_2_SECONDS = 2001
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
+        private const val BARCODE_RESULT_DURATION = 4000L
+        private const val DUPLICATE_BARCODE_INTERVAL = 2000L
     }
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -61,6 +65,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private lateinit var timerScene: Scene
     private lateinit var mOrientationEventListener: OrientationEventListener
     private lateinit var mFocusCircleView: FocusCircleView
+    private var mLevelIndicatorView: LevelIndicatorView? = null
+    private var mLevelSensorManager: LevelSensorManager? = null
     private lateinit var mediaSoundHelper: MediaSoundHelper
     private var mPreview: MyPreview? = null
     private var mediaSizeToggleGroup: MaterialButtonToggleGroup? = null
@@ -69,6 +75,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mLastHandledOrientation = 0
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
+    private var mLastBarcodeText: String? = null
+    private var mLastBarcodeTime = 0L
+    private var mBarcodeResultHideRunnable: Runnable? = null
+    private var mAppliedBarcodeScanner: Boolean? = null
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
@@ -126,6 +136,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mFocusCircleView.setStrokeColor(getProperPrimaryColor())
             toggleActionButtons(enabled = true)
             mOrientationEventListener.enable()
+            updateLevelIndicatorState()
+            handleBarcodeScannerSettingChange()
         }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -149,11 +161,13 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         mOrientationEventListener.disable()
+        mLevelSensorManager?.stop()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         mPreview = null
+        mLevelSensorManager?.stop()
         mediaSoundHelper.release()
     }
 
@@ -350,6 +364,22 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             id = View.generateViewId()
         }
         binding.viewHolder.addView(mFocusCircleView)
+
+        mLevelSensorManager = LevelSensorManager(
+            this,
+            displayRotation = { binding.previewView.display?.rotation ?: Surface.ROTATION_0 },
+            onOrientationChanged = { pitch, roll ->
+                mLevelIndicatorView?.onOrientationChanged(pitch, roll)
+            },
+        )
+        mLevelIndicatorView = binding.levelIndicator
+
+        binding.barcodeResult.setOnClickListener {
+            mLastBarcodeText?.let { text ->
+                copyToClipboard(text)
+            }
+        }
+        updateBarcodeScannerViews()
 
         setupPreviewImage(true)
         initFlashModeTransitionNames()
@@ -969,6 +999,57 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             }
             constraintSet.applyTo(viewHolder)
         }
+    }
+
+    private fun updateLevelIndicatorState() = binding.apply {
+        val isEnabled = config.levelIndicator
+        levelIndicator.beVisibleIf(isEnabled)
+        if (isEnabled) {
+            mLevelSensorManager?.start()
+        } else {
+            mLevelSensorManager?.stop()
+        }
+    }
+
+    private fun updateBarcodeScannerViews() = binding.apply {
+        barcodeReticle.beVisibleIf(config.barcodeScanner)
+    }
+
+    private fun handleBarcodeScannerSettingChange() {
+        if (mPreview == null) {
+            return
+        }
+
+        val isEnabled = config.barcodeScanner
+        if (mAppliedBarcodeScanner == null) {
+            mAppliedBarcodeScanner = isEnabled
+        } else if (mAppliedBarcodeScanner != isEnabled) {
+            mAppliedBarcodeScanner = isEnabled
+            mPreview?.restartCamera()
+        }
+    }
+
+    override fun onBarcodeDetected(barcode: ScannedBarcode) {
+        val now = System.currentTimeMillis()
+        if (barcode.text == mLastBarcodeText &&
+            now - mLastBarcodeTime < DUPLICATE_BARCODE_INTERVAL
+        ) {
+            return
+        }
+
+        mLastBarcodeText = barcode.text
+        mLastBarcodeTime = now
+        showBarcodeResult(barcode)
+    }
+
+    private fun showBarcodeResult(barcode: ScannedBarcode) = binding.apply {
+        barcodeResult.text = barcode.text
+        barcodeResult.beVisible()
+        mBarcodeResultHideRunnable?.let(barcodeResult::removeCallbacks)
+        mBarcodeResultHideRunnable = Runnable {
+            barcodeResult.beGone()
+        }
+        barcodeResult.postDelayed(mBarcodeResultHideRunnable, BARCODE_RESULT_DURATION)
     }
 
     override fun mediaSaved(path: String) {

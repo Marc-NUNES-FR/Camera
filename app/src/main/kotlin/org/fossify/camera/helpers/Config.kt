@@ -103,4 +103,12 @@ class Config(context: Context) : BaseConfig(context) {
             ?: TimerMode.OFF
         set(timerMode) = prefs.edit().putInt(TIMER_MODE, timerMode.ordinal).apply()
 
+    var levelIndicator: Boolean
+        get() = prefs.getBoolean(LEVEL_INDICATOR, true)
+        set(levelIndicator) = prefs.edit().putBoolean(LEVEL_INDICATOR, levelIndicator).apply()
+
+    var barcodeScanner: Boolean
+        get() = prefs.getBoolean(BARCODE_SCANNER, true)
+        set(barcodeScanner) = prefs.edit().putBoolean(BARCODE_SCANNER, barcodeScanner).apply()
+
 }
