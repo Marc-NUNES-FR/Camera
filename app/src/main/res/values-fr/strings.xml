@@ -48,4 +48,7 @@
     <string name="max_brightness">Luminosité maximale de l\'écran dans l\'aperçu</string>
     <string name="settings_level_auto_capture">Prendre une photo automatiquement quand le niveau reste stable</string>
     <string name="level_auto_capture_delay">Temps de stabilité avant la capture : %1$.1f s</string>
+    <string name="video_quality_and_frame_rate">Qualité vidéo &amp; fréquence</string>
+    <string name="quality">Qualité</string>
+    <string name="frame_rate">Fréquence</string>
 </resources>

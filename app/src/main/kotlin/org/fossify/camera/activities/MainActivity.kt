@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.*
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
 import androidx.core.view.*
@@ -41,6 +42,7 @@ import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.ResolutionOption
 import org.fossify.camera.models.ScannedBarcode
+import org.fossify.camera.models.VideoQuality
 import org.fossify.camera.models.TimerMode
 import org.fossify.camera.views.FocusCircleView
 import org.fossify.camera.views.LevelIndicatorView
@@ -60,6 +62,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
+        private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
         private const val SHAKE_TOLERANCE_DEGREES = 1f
         private val SHUTTER_DEFAULT_COLOR = Color.WHITE
         private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
@@ -1012,6 +1015,112 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             setOnClickListener {
                 onClick.invoke(id)
             }
+        }
+    }
+
+    override fun showVideoQualityFpsDialog(
+        selectedQuality: VideoQuality,
+        qualities: List<VideoQuality>,
+        selectedFps: Int,
+        supportedFpsByQuality: Map<VideoQuality, Set<Int>>,
+        onApply: (quality: VideoQuality, fps: Int, changed: Boolean) -> Unit,
+    ) {
+        var pendingQuality = selectedQuality
+        var pendingFps = selectedFps
+        val primaryColor = getProperPrimaryColor()
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val spacing = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val qualityButtons = linkedMapOf<VideoQuality, MaterialButton>()
+        val qualityRow = LinearLayout(this)
+        qualities.forEach { quality ->
+            val button = createDialogOptionButton(qualityRow, quality.label)
+            qualityButtons[quality] = button
+            qualityRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.quality), spacing))
+        container.addView(qualityRow)
+
+        val fpsButtons = linkedMapOf<Int, MaterialButton>()
+        val fpsRow = LinearLayout(this)
+        VideoQualityManager.FPS_OPTIONS.forEach { fps ->
+            val button = createDialogOptionButton(fpsRow, "$fps")
+            fpsButtons[fps] = button
+            fpsRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.frame_rate), spacing))
+        container.addView(fpsRow)
+
+        fun refreshStates() {
+            qualityButtons.forEach { (quality, button) ->
+                val isSelected = quality == pendingQuality
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor = ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+
+            val supportedFps = supportedFpsByQuality[pendingQuality].orEmpty()
+            fpsButtons.forEach { (fps, button) ->
+                val isSelected = fps == pendingFps
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor = ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+                button.alpha = if (fps in supportedFps) 1f else UNSUPPORTED_OPTION_ALPHA
+            }
+        }
+
+        qualityButtons.forEach { (quality, button) ->
+            button.setOnClickListener {
+                pendingQuality = quality
+                val supported = supportedFpsByQuality[quality].orEmpty()
+                if (pendingFps !in supported) {
+                    pendingFps = supported.filter { it <= pendingFps }.maxOrNull()
+                        ?: VideoQualityManager.FPS_OPTIONS.last()
+                }
+                refreshStates()
+            }
+        }
+
+        fpsButtons.forEach { (fps, button) ->
+            button.setOnClickListener {
+                pendingFps = fps
+                val isSupported = fps in supportedFpsByQuality[pendingQuality].orEmpty()
+                if (!isSupported) {
+                    pendingQuality = qualities.firstOrNull { fps in supportedFpsByQuality[it].orEmpty() }
+                        ?: pendingQuality
+                }
+                refreshStates()
+            }
+        }
+
+        refreshStates()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.video_quality_and_frame_rate)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val changed = pendingQuality != selectedQuality || pendingFps != selectedFps
+                onApply(pendingQuality, pendingFps, changed)
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .show()
+    }
+
+    private fun createDialogOptionButton(parent: LinearLayout, text: String): MaterialButton {
+        return (layoutInflater.inflate(R.layout.view_dialog_option_button, parent, false) as MaterialButton)
+            .apply {
+                this.text = text
+            }
+    }
+
+    private fun createDialogSectionLabel(text: String, bottomPadding: Int): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, bottomPadding)
         }
     }
 

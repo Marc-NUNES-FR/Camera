@@ -27,6 +27,7 @@ const val LEVEL_INDICATOR = "level_indicator"
 const val LEVEL_AUTO_CAPTURE = "level_auto_capture"
 const val LEVEL_AUTO_CAPTURE_DELAY = "level_auto_capture_delay"
 const val BARCODE_SCANNER = "barcode_scanner"
+const val VIDEO_FPS = "video_fps"
 
 const val FLASH_OFF = 0
 const val FLASH_ON = 1

@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.GestureDetector
@@ -381,8 +382,9 @@ class CameraXPreview(
     }
 
     private fun buildVideoCapture(): VideoCapture<Recorder> {
+        val quality = videoQualityManager.getUserSelectedQuality(cameraSelector)
         val qualitySelector = QualitySelector.from(
-            videoQualityManager.getUserSelectedQuality(cameraSelector).toCameraXQuality(),
+            quality.toCameraXQuality(),
             FallbackStrategy.higherQualityOrLowerThan(Quality.SD),
         )
 
@@ -390,7 +392,11 @@ class CameraXPreview(
             .setQualitySelector(qualitySelector)
             .build()
 
-        return VideoCapture.withOutput(recorder)
+        val builder = VideoCapture.Builder(recorder)
+        videoQualityManager.getSelectedFps(cameraSelector, quality)?.let { fps ->
+            builder.setTargetFrameRate(Range(fps, fps))
+        }
+        return builder.build()
     }
 
     private fun setupCameraObservers() {
@@ -538,14 +544,41 @@ class CameraXPreview(
             videoQualityManager.getUserSelectedQuality(cameraSelector).toResolutionOption()
         }
 
-        val resolutions = if (isPhotoCapture) {
-            imageQualityManager.getSupportedResolutions(cameraSelector)
-                .map { it.toResolutionOption() }
+        if (!isPhotoCapture) {
+            showVideoQualityFpsDialog()
         } else {
-            videoQualityManager.getSupportedQualities(cameraSelector)
+            val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
                 .map { it.toResolutionOption() }
+            showPhotoResolutionPicker(selectedResolution, resolutions)
+        }
+    }
+
+    private fun showVideoQualityFpsDialog() {
+        val qualities = videoQualityManager.getSupportedQualities(cameraSelector)
+        val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector)
+        val supportedFpsByQuality = qualities.associateWith { quality ->
+            videoQualityManager.getSupportedFps(cameraSelector, quality)
         }
 
+        listener.showVideoQualityFpsDialog(
+            selectedQuality = selectedQuality,
+            qualities = qualities,
+            selectedFps = config.videoFps,
+            supportedFpsByQuality = supportedFpsByQuality,
+        ) { quality, fps, changed ->
+            if (changed) {
+                mediaSizeStore.storeSize(false, isFrontCameraInUse(), qualities.indexOf(quality))
+                config.videoFps = fps
+                currentRecording?.stop()
+                startCamera()
+            }
+        }
+    }
+
+    private fun showPhotoResolutionPicker(
+        selectedResolution: ResolutionOption,
+        resolutions: List<ResolutionOption>,
+    ) {
         if (resolutions.size > 2) {
             listener.showImageSizes(
                 selectedResolution = selectedResolution,

@@ -60,6 +60,9 @@
     <string name="barcode_detected">Code detected</string>
     <string name="barcode_copy">Copy</string>
     <string name="barcode_open">Open</string>
+    <string name="video_quality_and_frame_rate">Video quality &amp; frame rate</string>
+    <string name="quality">Quality</string>
+    <string name="frame_rate">Frame rate</string>
     <string name="scan">Scan</string>
     <string name="scan_mode_notice">Scan mode: slower, photo only — codes and text are detected automatically</string>
     <string name="scan_codes">Code reader</string>
