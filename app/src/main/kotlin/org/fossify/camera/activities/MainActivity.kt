@@ -90,6 +90,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mActiveBarcodeDialogText: String? = null
     private var mAppliedBarcodeScanner: Boolean? = null
     private var mIsScanModeEnabled = false
+    private var mScanCodesEnabled = true
+    private var mScanOcrEnabled = true
     private var mActiveOcrText: String? = null
     private var mLastReportedOcrText: String? = null
 
@@ -230,6 +232,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
         mIsScanModeEnabled = true
         mPreview?.setScanMode(true)
+        updateScanToggles()
+        binding.scanOptionsHolder.beVisible()
         if (!isInPhotoMode()) {
             mPreview?.initPhotoMode()
         }
@@ -242,7 +246,18 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         mIsScanModeEnabled = false
+        binding.scanOptionsHolder.beGone()
         mPreview?.setScanMode(false)
+    }
+
+    private fun updateScanToggles() {
+        binding.apply {
+            scanCodesToggle.isChecked = mScanCodesEnabled
+            scanOcrToggle.isChecked = mScanOcrEnabled
+            setButtonColors(scanCodesToggle)
+            setButtonColors(scanOcrToggle)
+        }
+        mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
     }
 
     private fun setTabListener() {
@@ -475,6 +490,16 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         shutter.setOnClickListener { shutterPressed() }
+
+        scanCodesToggle.setOnClickListener {
+            mScanCodesEnabled = scanCodesToggle.isChecked
+            mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
+        }
+
+        scanOcrToggle.setOnClickListener {
+            mScanOcrEnabled = scanOcrToggle.isChecked
+            mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
+        }
 
         layoutFlash.apply {
             flashOn.setShadowIcon(R.drawable.ic_flash_on_vector)

@@ -83,6 +83,37 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
+        <LinearLayout
+            android:id="@+id/scan_options_holder"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/camera_mode_tab"
+            android:layout_centerHorizontal="true"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/scan_codes_toggle"
+                style="@style/Widget.App.Button.OutlineButton.IconOnly"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:checked="true"
+                android:contentDescription="@string/scan_codes"
+                app:icon="@drawable/ic_barcode_vector" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/scan_ocr_toggle"
+                style="@style/Widget.App.Button.OutlineButton.IconOnly"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:checked="true"
+                android:contentDescription="@string/scan_ocr"
+                app:icon="@drawable/ic_ocr_vector" />
+
+        </LinearLayout>
+
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/camera_mode_tab"
             android:layout_width="match_parent"

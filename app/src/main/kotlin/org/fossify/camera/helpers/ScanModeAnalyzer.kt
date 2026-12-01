@@ -6,6 +6,8 @@ import org.fossify.camera.models.ScannedBarcode
 
 class ScanModeAnalyzer(
     private val ocrEngine: OcrEngine,
+    private val isBarcodeEnabled: () -> Boolean,
+    private val isOcrEnabled: () -> Boolean,
     private val onBarcodeDetected: (ScannedBarcode) -> Unit,
     private val onOcrDetected: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {
@@ -15,11 +17,15 @@ class ScanModeAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         try {
-            val barcode = barcodeReader.decodeFrame(image)
-            if (barcode != null) {
-                onBarcodeDetected(barcode)
+            if (isBarcodeEnabled()) {
+                val barcode = barcodeReader.decodeFrame(image)
+                if (barcode != null) {
+                    onBarcodeDetected(barcode)
+                }
             }
-            maybeRunOcr(image)
+            if (isOcrEnabled()) {
+                maybeRunOcr(image)
+            }
         } catch (ignored: Exception) {
         } finally {
             image.close()

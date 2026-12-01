@@ -188,6 +188,8 @@ class CameraXPreview(
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
     private var scanMode = false
+    private var scanCodesEnabled = true
+    private var scanOcrEnabled = true
 
     private val ocrEngine: OcrEngine by lazy { OcrEngine(activity) }
 
@@ -292,9 +294,20 @@ class CameraXPreview(
         restartCamera()
     }
 
+    override fun setScanDetection(codesEnabled: Boolean, ocrEnabled: Boolean) {
+        scanCodesEnabled = codesEnabled
+        scanOcrEnabled = ocrEnabled
+    }
+
     private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
         val analyzer = if (scanMode) {
-            ScanModeAnalyzer(ocrEngine, listener::onBarcodeDetected, listener::onOcrDetected)
+            ScanModeAnalyzer(
+                ocrEngine,
+                isBarcodeEnabled = { scanCodesEnabled },
+                isOcrEnabled = { scanOcrEnabled },
+                onBarcodeDetected = listener::onBarcodeDetected,
+                onOcrDetected = listener::onOcrDetected,
+            )
         } else {
             BarcodeAnalyzer(listener::onBarcodeDetected)
         }

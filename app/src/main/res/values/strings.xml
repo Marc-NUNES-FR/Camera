@@ -62,6 +62,8 @@
     <string name="barcode_open">Open</string>
     <string name="scan">Scan</string>
     <string name="scan_mode_notice">Scan mode: slower, photo only — codes and text are detected automatically</string>
+    <string name="scan_codes">Code reader</string>
+    <string name="scan_ocr">OCR</string>
     <string name="ocr_detected">Text detected</string>
     <!--
         Haven't found some strings? There's more at
