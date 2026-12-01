@@ -114,6 +114,8 @@ class CameraXPreview(
         private const val AF_SIZE = 1.0f / 6.0f
         private const val AE_SIZE = AF_SIZE * 1.5f
         private const val CAMERA_MODE_SWITCH_WAIT_TIME = 500L
+        private const val BARCODE_ANALYSIS_WIDTH = 1920
+        private const val BARCODE_ANALYSIS_HEIGHT = 1080
     }
 
     private val config = activity.config
@@ -280,7 +282,17 @@ class CameraXPreview(
     }
 
     private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
+        val resolutionSelector = ResolutionSelector.Builder()
+            .setResolutionStrategy(
+                ResolutionStrategy(
+                    Size(BARCODE_ANALYSIS_WIDTH, BARCODE_ANALYSIS_HEIGHT),
+                    FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                )
+            )
+            .build()
+
         return ImageAnalysis.Builder()
+            .setResolutionSelector(resolutionSelector)
             .setTargetRotation(rotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
