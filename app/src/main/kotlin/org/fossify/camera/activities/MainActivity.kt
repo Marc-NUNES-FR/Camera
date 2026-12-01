@@ -63,6 +63,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
         private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
+        private const val SHUTTER_DISABLED_ALPHA = 0.3f
         private const val SHAKE_TOLERANCE_DEGREES = 1f
         private val SHUTTER_DEFAULT_COLOR = Color.WHITE
         private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
@@ -231,6 +232,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         mIsScanModeEnabled = true
+        binding.shutter.apply {
+            isEnabled = false
+            alpha = SHUTTER_DISABLED_ALPHA
+        }
         if (!isInPhotoMode()) {
             mPreview?.initPhotoMode()
         }
@@ -239,6 +244,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     private fun exitScanMode() {
         mIsScanModeEnabled = false
+        binding.shutter.apply {
+            isEnabled = true
+            alpha = 1f
+        }
     }
 
     private fun setTabListener() {
@@ -595,6 +604,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     private fun shutterPressed() {
+        if (mIsScanModeEnabled) {
+            return
+        }
+
         if (countDownTimer != null) {
             cancelTimer()
         } else if (isInPhotoMode()) {
@@ -920,9 +933,21 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     override fun displaySelectedResolution(resolutionOption: ResolutionOption) {
-        val imageRes = resolutionOption.imageDrawableResId
-        binding.layoutTop.changeResolution.setShadowIcon(imageRes)
-        binding.layoutTop.changeResolution.transitionName = "${resolutionOption.buttonViewId}"
+        binding.layoutTop.changeResolution.apply {
+            text = null
+            setShadowIcon(resolutionOption.imageDrawableResId)
+            transitionName = "${resolutionOption.buttonViewId}"
+        }
+    }
+
+    override fun displaySelectedVideoQuality(quality: VideoQuality, fps: Int?) {
+        val label = if (fps != null) "${quality.label} · $fps" else quality.label
+        binding.layoutTop.changeResolution.apply {
+            icon = null
+            isAllCaps = false
+            text = label
+            transitionName = "video_quality_$label"
+        }
     }
 
     override fun showImageSizes(

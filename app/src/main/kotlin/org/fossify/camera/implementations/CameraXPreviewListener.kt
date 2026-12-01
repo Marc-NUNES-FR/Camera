@@ -25,6 +25,7 @@ interface CameraXPreviewListener {
     fun onFocusCamera(xPos: Float, yPos: Float)
     fun onTouchPreview()
     fun displaySelectedResolution(resolutionOption: ResolutionOption)
+    fun displaySelectedVideoQuality(quality: VideoQuality, fps: Int?) {}
     fun showImageSizes(
         selectedResolution: ResolutionOption,
         resolutions: List<ResolutionOption>,

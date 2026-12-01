@@ -10,7 +10,7 @@ import java.io.File
 
 class Config(context: Context) : BaseConfig(context) {
     companion object {
-        const val DEFAULT_LEVEL_AUTO_CAPTURE_DELAY = 10
+        const val DEFAULT_LEVEL_AUTO_CAPTURE_DELAY = 50
         const val DEFAULT_VIDEO_FPS = 30
 
         fun newInstance(context: Context) = Config(context)
@@ -115,8 +115,8 @@ class Config(context: Context) : BaseConfig(context) {
         set(levelAutoCapture) = prefs.edit().putBoolean(LEVEL_AUTO_CAPTURE, levelAutoCapture).apply()
 
     var levelAutoCaptureDecisecs: Int
-        get() = prefs.getInt(LEVEL_AUTO_CAPTURE_DELAY, DEFAULT_LEVEL_AUTO_CAPTURE_DELAY).coerceIn(1, 30)
-        set(decisecs) = prefs.edit().putInt(LEVEL_AUTO_CAPTURE_DELAY, decisecs.coerceIn(1, 30)).apply()
+        get() = prefs.getInt(LEVEL_AUTO_CAPTURE_DELAY, DEFAULT_LEVEL_AUTO_CAPTURE_DELAY).coerceIn(1, 50)
+        set(decisecs) = prefs.edit().putInt(LEVEL_AUTO_CAPTURE_DELAY, decisecs.coerceIn(1, 50)).apply()
 
     var videoFps: Int
         get() = prefs.getInt(VIDEO_FPS, DEFAULT_VIDEO_FPS)

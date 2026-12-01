@@ -225,7 +225,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/medium_margin"
-                            android:max="29" />
+                            android:max="49" />
 
                     </LinearLayout>
 

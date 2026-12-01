@@ -230,7 +230,7 @@ class CameraXPreview(
             }
         } else {
             val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector).also {
-                listener.displaySelectedResolution(it.toResolutionOption())
+                listener.displaySelectedVideoQuality(it, videoQualityManager.getSelectedFps(cameraSelector, it))
             }
             MySize(selectedQuality.width, selectedQuality.height)
         }
