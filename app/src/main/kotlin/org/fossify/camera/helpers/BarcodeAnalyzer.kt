@@ -44,8 +44,8 @@ class BarcodeAnalyzer(
         val luminance = buildLuminanceSource(plane, image.width, image.height) ?: return null
         val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
 
-        val result = decode(upright) { HybridBinarizer(it) }
-            ?: decode(upright) { GlobalHistogramBinarizer(it) }
+        val result = decode(upright) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(upright) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
             ?: return null
 
         return ScannedBarcode(result.text, result.barcodeFormat)
