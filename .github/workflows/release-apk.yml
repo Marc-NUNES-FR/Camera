@@ -65,7 +65,9 @@ jobs:
           TAR_NAME="Camera-$TAG.tar.gz"
 
           # Copie et renommage de l'APK (release = signée avec la clé CI si configurée)
-          cp app/build/outputs/apk/release/app-release.apk "./$APK_NAME"
+          APK_SOURCE=$(ls app/build/outputs/apk/foss/release/*.apk 2>/dev/null | head -1)
+          if [ -z "$APK_SOURCE" ]; then APK_SOURCE=$(ls app/build/outputs/apk/*/release/*.apk | head -1); fi
+          cp "$APK_SOURCE" "./$APK_NAME"
 
           # Compression des archives
           zip -j "$ZIP_NAME" "./$APK_NAME"
