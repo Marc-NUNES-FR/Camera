@@ -93,10 +93,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mActiveBarcodeDialogText: String? = null
     private var mAppliedBarcodeScanner: Boolean? = null
     private var mIsScanModeEnabled = false
-    private var mScanCodesEnabled = true
-    private var mScanOcrEnabled = true
-    private var mActiveOcrText: String? = null
-    private var mLastReportedOcrText: String? = null
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
@@ -162,6 +158,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mOrientationEventListener.enable()
             updateLevelIndicatorState()
             handleBarcodeScannerSettingChange()
+            updateScanTabVisibility()
         }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -234,9 +231,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         mIsScanModeEnabled = true
-        mPreview?.setScanMode(true)
-        updateScanToggles()
-        binding.scanOptionsHolder.beVisible()
         if (!isInPhotoMode()) {
             mPreview?.initPhotoMode()
         }
@@ -244,23 +238,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     private fun exitScanMode() {
-        if (!mIsScanModeEnabled) {
-            return
-        }
-
         mIsScanModeEnabled = false
-        binding.scanOptionsHolder.beGone()
-        mPreview?.setScanMode(false)
-    }
-
-    private fun updateScanToggles() {
-        binding.apply {
-            scanCodesToggle.isChecked = mScanCodesEnabled
-            scanOcrToggle.isChecked = mScanOcrEnabled
-            setButtonColors(scanCodesToggle)
-            setButtonColors(scanOcrToggle)
-        }
-        mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
     }
 
     private fun setTabListener() {
@@ -500,16 +478,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
 
         shutter.setOnClickListener { shutterPressed() }
-
-        scanCodesToggle.setOnClickListener {
-            mScanCodesEnabled = scanCodesToggle.isChecked
-            mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
-        }
-
-        scanOcrToggle.setOnClickListener {
-            mScanOcrEnabled = scanOcrToggle.isChecked
-            mPreview?.setScanDetection(mScanCodesEnabled, mScanOcrEnabled)
-        }
 
         layoutFlash.apply {
             flashOn.setShadowIcon(R.drawable.ic_flash_on_vector)
@@ -1259,6 +1227,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
     }
 
+    private fun updateScanTabVisibility() {
+        binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.view?.beVisibleIf(config.barcodeScanner)
+        if (!config.barcodeScanner && mIsScanModeEnabled) {
+            mIsScanModeEnabled = false
+            selectPhotoTab()
+        }
+    }
+
     private fun handleBarcodeScannerSettingChange() {
         if (mPreview == null) {
             return
@@ -1312,38 +1288,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             }
 
             dialog.show()
-        }
-    }
-
-    override fun onOcrDetected(text: String) {
-        if (text.isBlank() || text == mLastReportedOcrText || mActiveOcrText != null) {
-            return
-        }
-
-        mLastReportedOcrText = text
-        showTextDialog(text)
-    }
-
-    private fun showTextDialog(text: String) {
-        runOnUiThread {
-            if (mActiveOcrText != null) {
-                return@runOnUiThread
-            }
-
-            mActiveOcrText = text
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.ocr_detected)
-                .setMessage(text)
-                .setCancelable(true)
-                .setOnDismissListener {
-                    mActiveOcrText = null
-                    mLastReportedOcrText = null
-                }
-                .setPositiveButton(R.string.barcode_copy) { _, _ ->
-                    copyToClipboard(text)
-                }
-                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-                .show()
         }
     }
 

@@ -64,10 +64,7 @@
     <string name="quality">Quality</string>
     <string name="frame_rate">Frame rate</string>
     <string name="scan">Scan</string>
-    <string name="scan_mode_notice">Scan mode: slower, photo only — codes and text are detected automatically</string>
-    <string name="scan_codes">Code reader</string>
-    <string name="scan_ocr">OCR</string>
-    <string name="ocr_detected">Text detected</string>
+    <string name="scan_mode_notice">Scan mode: point at a code, its content pops up automatically</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res

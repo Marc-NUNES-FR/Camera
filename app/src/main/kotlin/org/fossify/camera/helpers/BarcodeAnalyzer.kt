@@ -29,7 +29,7 @@ class BarcodeAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         try {
-            val barcode = decodeFrame(image)
+            val barcode = decode(image)
             if (barcode != null) {
                 onBarcodeDetected(barcode)
             }
@@ -39,7 +39,7 @@ class BarcodeAnalyzer(
         }
     }
 
-    fun decodeFrame(image: ImageProxy): ScannedBarcode? {
+    private fun decode(image: ImageProxy): ScannedBarcode? {
         val plane = image.planes.firstOrNull() ?: return null
         val luminance = buildLuminanceSource(plane, image.width, image.height) ?: return null
         val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
