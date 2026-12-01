@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">کیفیت فشرده‌سازی عکس</string>
     <string name="shutter">شاتر</string>
     <string name="max_brightness">حداکثر روشنایی صفحه در پیش‌نمایش</string>
+    <string name="settings_level_indicator">نمایش نشانگر تراز در پیش‌نمایش</string>
+    <string name="settings_level_auto_capture">گرفتن خودکار عکس وقتی تراز ثابت می‌ماند</string>
+    <string name="level_auto_capture_delay">زمان ثبات پیش از ثبت: %1$.1f ثانیه</string>
+    <string name="settings_barcode_scanner">اسکن کدهای QR و بارکد</string>
+    <string name="barcode_detected">کد شناسایی شد</string>
+    <string name="barcode_copy">کپی</string>
+    <string name="barcode_open">باز کردن</string>
+    <string name="video_quality_and_frame_rate">کیفیت ویدیو و نرخ فریم</string>
+    <string name="quality">کیفیت</string>
+    <string name="frame_rate">نرخ فریم</string>
+    <string name="scan">اسکن</string>
+    <string name="scan_mode_notice">حالت اسکن: دوربین را روی کد بگیرید، محتوای آن خودکار نمایش داده می‌شود</string>
 </resources>

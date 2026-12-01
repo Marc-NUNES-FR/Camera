@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Kvalito de fota densigo</string>
     <string name="change_resolution">Ŝanĝi distingivon</string>
     <string name="max_brightness">Maksimuma ekranheleco en antaŭrigardo</string>
+    <string name="settings_level_indicator">Montri nivelan indikilon en la antaŭrigardo</string>
+    <string name="settings_level_auto_capture">Aŭtomate foti kiam la nivelo restas stabilaj</string>
+    <string name="level_auto_capture_delay">Stabila tempo antaŭ kaptado: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skani QR-kodojn kaj strikodojn</string>
+    <string name="barcode_detected">Kodo detektita</string>
+    <string name="barcode_copy">Kopii</string>
+    <string name="barcode_open">Malfermi</string>
+    <string name="video_quality_and_frame_rate">Videa kvalito kaj kadra ofteco</string>
+    <string name="quality">Kvalito</string>
+    <string name="frame_rate">Kadra ofteco</string>
+    <string name="scan">Skani</string>
+    <string name="scan_mode_notice">Skana reĝimo: celu kodon, ĝia enhavo aperos aŭtomate</string>
 </resources>

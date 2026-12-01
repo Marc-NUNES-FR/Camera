@@ -45,4 +45,17 @@
     <string name="shutter">Затварач</string>
     <string name="save_photo_video_location">Сачувај локацију фотографије и видеа</string>
     <string name="toggle_timer">Пребаци на режим тајмера</string>
+    <string name="max_brightness">Максимална осветљеност екрана у прегледу</string>
+    <string name="settings_level_indicator">Прикажи индикатор нивоа у прегледу</string>
+    <string name="settings_level_auto_capture">Аутоматски фотографиш кад је ниво стабилан</string>
+    <string name="level_auto_capture_delay">Време стабилности пре снимања: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Скенирај QR кодове и бар-кодове</string>
+    <string name="barcode_detected">Код откривен</string>
+    <string name="barcode_copy">Копирај</string>
+    <string name="barcode_open">Отвори</string>
+    <string name="video_quality_and_frame_rate">Квалитет видеа и број кадрова</string>
+    <string name="quality">Квалитет</string>
+    <string name="frame_rate">Број кадрова</string>
+    <string name="scan">Скенирај</string>
+    <string name="scan_mode_notice">Режим скенирања: усмери на код, његов садржај ће се приказати аутоматски</string>
 </resources>

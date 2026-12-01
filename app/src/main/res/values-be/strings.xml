@@ -46,4 +46,16 @@
     <string name="toggle_timer">Пераключыць рэжым таймера</string>
     <string name="save_photo_video_location">Захаваць месца для здымкаў і відэа</string>
     <string name="max_brightness">Максімальная яркасць экрана пры праглядзе</string>
+    <string name="settings_level_indicator">Паказваць індыкатар узроўню ў праглядзе</string>
+    <string name="settings_level_auto_capture">Рабіць здымак аўтаматычна, калі ўзровень застаецца стабільным</string>
+    <string name="level_auto_capture_delay">Час стабільнасці перад здымкам: %1$.1f с</string>
+    <string name="settings_barcode_scanner">Сканаваць QR-коды і штрыхкоды</string>
+    <string name="barcode_detected">Код выяўлены</string>
+    <string name="barcode_copy">Капіяваць</string>
+    <string name="barcode_open">Адкрыць</string>
+    <string name="video_quality_and_frame_rate">Якасць відэа і частота кадраў</string>
+    <string name="quality">Якасць</string>
+    <string name="frame_rate">Частота кадраў</string>
+    <string name="scan">Сканаваць</string>
+    <string name="scan_mode_notice">Рэжым сканавання: навядзіце на код, яго змесціва з’явіцца аўтаматычна</string>
 </resources>

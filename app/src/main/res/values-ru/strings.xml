@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Качество фото после сжатия</string>
     <string name="shutter">Затвор</string>
     <string name="max_brightness">Максимальная яркость экрана при просмотре</string>
+    <string name="settings_level_indicator">Показывать индикатор уровня в предпросмотре</string>
+    <string name="settings_level_auto_capture">Делать снимок автоматически, когда уровень остаётся стабильным</string>
+    <string name="level_auto_capture_delay">Время стабильности перед съёмкой: %1$.1f с</string>
+    <string name="settings_barcode_scanner">Сканировать QR-коды и штрихкоды</string>
+    <string name="barcode_detected">Код обнаружен</string>
+    <string name="barcode_copy">Копировать</string>
+    <string name="barcode_open">Открыть</string>
+    <string name="video_quality_and_frame_rate">Качество видео и частота кадров</string>
+    <string name="quality">Качество</string>
+    <string name="frame_rate">Частота кадров</string>
+    <string name="scan">Сканировать</string>
+    <string name="scan_mode_notice">Режим сканирования: наведите на код, его содержимое появится автоматически</string>
 </resources>

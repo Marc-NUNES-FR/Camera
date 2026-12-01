@@ -46,4 +46,16 @@
     <string name="camera_configure_error">אירעה שגיאה במהלך הגדרת המצלמה</string>
     <string name="save_photo_video_location">שמור את מיקום התמונות והסרטונים</string>
     <string name="max_brightness">בהירות מקסימלית בתצוגה מקדימה</string>
+    <string name="settings_level_indicator">הצגת מחוון מפלס בתצוגה המקדימה</string>
+    <string name="settings_level_auto_capture">צילום תמונה באופן אוטומטי כאשר המפלס נשאר יציב</string>
+    <string name="level_auto_capture_delay">זמן יציבות לפני הצילום: %1$.1f שנ\'</string>
+    <string name="settings_barcode_scanner">סריקת קודי QR וברקודים</string>
+    <string name="barcode_detected">זוהה קוד</string>
+    <string name="barcode_copy">העתקה</string>
+    <string name="barcode_open">פתיחה</string>
+    <string name="video_quality_and_frame_rate">איכות וידאו וקצב פריימים</string>
+    <string name="quality">איכות</string>
+    <string name="frame_rate">קצב פריימים</string>
+    <string name="scan">סריקה</string>
+    <string name="scan_mode_notice">מצב סריקה: כוונו אל קוד, התוכן שלו יופיע באופן אוטומטי</string>
 </resources>

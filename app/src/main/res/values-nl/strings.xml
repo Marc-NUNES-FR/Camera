@@ -46,4 +46,16 @@
     <string name="app_launcher_name">Camera</string>
     <string name="video">Video</string>
     <string name="max_brightness">Maximale helderheid in voorbeeldweergave</string>
+    <string name="settings_level_indicator">Een waterpasindicator tonen in de voorbeeldweergave</string>
+    <string name="settings_level_auto_capture">Automatisch een foto maken wanneer de waterpasindicator stabiel blijft</string>
+    <string name="level_auto_capture_delay">Stabiele tijd voor de opname: %1$.1f s</string>
+    <string name="settings_barcode_scanner">QR-codes en streepjescodes scannen</string>
+    <string name="barcode_detected">Code gedetecteerd</string>
+    <string name="barcode_copy">Kopiëren</string>
+    <string name="barcode_open">Openen</string>
+    <string name="video_quality_and_frame_rate">Videokwaliteit en beeldfrequentie</string>
+    <string name="quality">Kwaliteit</string>
+    <string name="frame_rate">Beeldfrequentie</string>
+    <string name="scan">Scannen</string>
+    <string name="scan_mode_notice">Scanmodus: richt op een code, de inhoud verschijnt automatisch</string>
 </resources>

@@ -44,4 +44,18 @@
     <string name="save_photo_video_location">Lưu vị trí ảnh và video</string>
     <string name="photo_compression_quality">Chất lượng nén ảnh</string>
     <string name="shutter">Chụp</string>
+    <string name="max_brightness">Độ sáng màn hình tối đa trong bản xem trước</string>
+    <string name="settings_level_indicator">Hiển thị chỉ báo cân bằng trong bản xem trước</string>
+    <string name="settings_level_auto_capture">Tự động chụp ảnh khi cân bằng giữ ổn định</string>
+    <string name="level_auto_capture_delay">Thời gian ổn định trước khi chụp: %1$.1f giây</string>
+    <string name="settings_barcode_scanner">Quét mã QR và mã vạch</string>
+    <string name="barcode_detected">Đã phát hiện mã</string>
+    <string name="barcode_copy">Sao chép</string>
+    <string name="barcode_open">Mở</string>
+    <string name="video_quality_and_frame_rate">Chất lượng video và tốc độ khung hình</string>
+    <string name="quality">Chất lượng</string>
+    <string name="frame_rate">Tốc độ khung hình</string>
+    <string name="scan">Quét</string>
+    <string name="scan_mode_notice">Chế độ quét: hướng vào mã, nội dung sẽ tự động hiện ra</string>
+    <string name="video">Video</string>
 </resources>

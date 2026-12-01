@@ -43,4 +43,19 @@
     <string name="save_photo_video_location">Sekles adig n tewlaft akked tvidyut</string>
     <string name="photo_compression_quality">Taɣara n usekkussem n tewlaft</string>
     <string name="max_brightness">Abruṛeq n ugdil afellay deg teskant</string>
+    <string name="settings_level_indicator">Sken amestan n uswir deg teskant</string>
+    <string name="settings_level_auto_capture">Ṭṭef-d tugni s wudem awurman mi yeqqim uswir iddaw</string>
+    <string name="level_auto_capture_delay">Akud n tseddast uqbel tuṭṭfa: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Senqed ikodean QR akked tkodiwin n tnesbaɣurin</string>
+    <string name="barcode_detected">Yettwaf ukod</string>
+    <string name="barcode_copy">Seling</string>
+    <string name="barcode_open">Ldi</string>
+    <string name="video_quality_and_frame_rate">Tawaḍit n tubyu akked tmernuwt n tgemmiwin</string>
+    <string name="quality">Tawaḍit</string>
+    <string name="frame_rate">Tmernuwt n tgemmiwin</string>
+    <string name="scan">Senqed</string>
+    <string name="scan_mode_notice">Askar n usenqed: ssers ɣef ukod, agbur-is ad yeffeɣ s wudem awurman</string>
+    <string name="faq_1_text">Yettban ɣef umata γef wayed. I leqdic amata, aṭas n medden ad ymser 75%-80%, mi ara tt-yili tugna mazal ɣur-s taremt ilaqen, maca tiddi n ufaylu tkemmel tettwaseqqed mgal 100%.</string>
+    <string name="save_photo_metadata">Sekles isefka EXIF n tugna</string>
+    <string name="shutter">Taferkit</string>
 </resources>

@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Jakość kompresji zdjęć</string>
     <string name="shutter">Migawka</string>
     <string name="max_brightness">Maksymalna jasność ekranu na podglądzie</string>
+    <string name="settings_level_indicator">Pokaż wskaźnik poziomu w podglądzie</string>
+    <string name="settings_level_auto_capture">Rób zdjęcie automatycznie, gdy poziom pozostaje stabilny</string>
+    <string name="level_auto_capture_delay">Czas stabilności przed ujęciem: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skanuj kody QR i kody kreskowe</string>
+    <string name="barcode_detected">Wykryto kod</string>
+    <string name="barcode_copy">Kopiuj</string>
+    <string name="barcode_open">Otwórz</string>
+    <string name="video_quality_and_frame_rate">Jakość wideo i częstotliwość klatek</string>
+    <string name="quality">Jakość</string>
+    <string name="frame_rate">Częstotliwość klatek</string>
+    <string name="scan">Skanuj</string>
+    <string name="scan_mode_notice">Tryb skanowania: skieruj na kod, jego treść pojawi się automatycznie</string>
 </resources>

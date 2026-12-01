@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">照片压缩品质</string>
     <string name="shutter">快门</string>
     <string name="max_brightness">预览时的最大屏幕亮度</string>
+    <string name="settings_level_indicator">在预览中显示水平仪指示器</string>
+    <string name="settings_level_auto_capture">水平仪保持稳定时自动拍照</string>
+    <string name="level_auto_capture_delay">拍摄前的稳定时间：%1$.1f 秒</string>
+    <string name="settings_barcode_scanner">扫描二维码和条形码</string>
+    <string name="barcode_detected">检测到代码</string>
+    <string name="barcode_copy">复制</string>
+    <string name="barcode_open">打开</string>
+    <string name="video_quality_and_frame_rate">视频画质和帧率</string>
+    <string name="quality">画质</string>
+    <string name="frame_rate">帧率</string>
+    <string name="scan">扫描</string>
+    <string name="scan_mode_notice">扫描模式：对准二维码，其内容会自动显示</string>
 </resources>

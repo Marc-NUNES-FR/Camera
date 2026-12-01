@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">Shrani lokacijo fotografij in videoposnetkov</string>
     <string name="toggle_timer">Vklop/izklop načina časovnika</string>
     <string name="max_brightness">Največja svetlost zaslona v predogledu</string>
+    <string name="settings_level_indicator">Pokaži kazalnik nivoja v predogledu</string>
+    <string name="settings_level_auto_capture">Samodejno fotografiraj, ko je nivo stabilen</string>
+    <string name="level_auto_capture_delay">Čas stabilnosti pred zajemom: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Optično preberi kodo QR in črtne kode</string>
+    <string name="barcode_detected">Koda zaznana</string>
+    <string name="barcode_copy">Kopiraj</string>
+    <string name="barcode_open">Odpri</string>
+    <string name="video_quality_and_frame_rate">Kakovost videa in hitrost sličic</string>
+    <string name="quality">Kakovost</string>
+    <string name="frame_rate">Hitrost sličic</string>
+    <string name="scan">Preberi kodo</string>
+    <string name="scan_mode_notice">Način optičnega branja: namerite na kodo, njena vsebina se prikaže samodejno</string>
 </resources>

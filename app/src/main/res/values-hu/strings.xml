@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">Fénykép és videó helyének mentése</string>
     <string name="video">Videó</string>
     <string name="max_brightness">Maximális képernyő fényerő az előnézetben</string>
+    <string name="settings_level_indicator">Szintjelző megjelenítése az előnézetben</string>
+    <string name="settings_level_auto_capture">Fotó készítése automatikusan, ha a szint stabil marad</string>
+    <string name="level_auto_capture_delay">Stabilitási idő a rögzítés előtt: %1$.1f s</string>
+    <string name="settings_barcode_scanner">QR-kódok és vonalkódok beolvasása</string>
+    <string name="barcode_detected">Kód észlelve</string>
+    <string name="barcode_copy">Másolás</string>
+    <string name="barcode_open">Megnyitás</string>
+    <string name="video_quality_and_frame_rate">Videóminőség és képkockasebesség</string>
+    <string name="quality">Minőség</string>
+    <string name="frame_rate">Képkockasebesség</string>
+    <string name="scan">Beolvasás</string>
+    <string name="scan_mode_notice">Beolvasási mód: irányozzon egy kódra, annak tartalma automatikusan megjelenik</string>
 </resources>

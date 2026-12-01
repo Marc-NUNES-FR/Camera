@@ -51,4 +51,11 @@
     <string name="video_quality_and_frame_rate">Qualité vidéo &amp; fréquence</string>
     <string name="quality">Qualité</string>
     <string name="frame_rate">Fréquence</string>
+    <string name="settings_level_indicator">Afficher un indicateur de niveau dans l\'aperçu</string>
+    <string name="settings_barcode_scanner">Scanner les codes QR et les codes-barres</string>
+    <string name="barcode_detected">Code détecté</string>
+    <string name="barcode_copy">Copier</string>
+    <string name="barcode_open">Ouvrir</string>
+    <string name="scan">Scanner</string>
+    <string name="scan_mode_notice">Mode scan : visez un code, son contenu s\'affiche automatiquement</string>
 </resources>
