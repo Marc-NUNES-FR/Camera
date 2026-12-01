@@ -45,4 +45,17 @@
     <string name="photo_compression_quality">写真の圧縮品質</string>
     <string name="shutter">シャッター</string>
     <string name="save_photo_video_location">写真と動画の位置情報を保存</string>
+    <string name="max_brightness">プレビュー時の画面の最大輝度</string>
+    <string name="settings_level_indicator">プレビューに水準器インジケーターを表示</string>
+    <string name="settings_level_auto_capture">水準器が安定したら自動で写真を撮る</string>
+    <string name="level_auto_capture_delay">撮影前の安定時間: %1$.1f 秒</string>
+    <string name="settings_barcode_scanner">QRコードとバーコードをスキャン</string>
+    <string name="barcode_detected">コードを検出しました</string>
+    <string name="barcode_copy">コピー</string>
+    <string name="barcode_open">開く</string>
+    <string name="video_quality_and_frame_rate">動画の品質とフレームレート</string>
+    <string name="quality">品質</string>
+    <string name="frame_rate">フレームレート</string>
+    <string name="scan">スキャン</string>
+    <string name="scan_mode_notice">スキャンモード: コードに向ければ内容が自動的に表示されます</string>
 </resources>

@@ -46,4 +46,16 @@
     <string name="shutter">Slutare</string>
     <string name="video">Video</string>
     <string name="max_brightness">Maximal skärmljusstyrka i förhandsgranskning</string>
+    <string name="settings_level_indicator">Visa en vattenpassindikator i förhandsvisningen</string>
+    <string name="settings_level_auto_capture">Ta ett foto automatiskt när vattenpasset förblir stabilt</string>
+    <string name="level_auto_capture_delay">Stabil tid före fångst: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skanna QR-koder och streckkoder</string>
+    <string name="barcode_detected">Kod upptäckt</string>
+    <string name="barcode_copy">Kopiera</string>
+    <string name="barcode_open">Öppna</string>
+    <string name="video_quality_and_frame_rate">Videokvalitet och bildfrekvens</string>
+    <string name="quality">Kvalitet</string>
+    <string name="frame_rate">Bildfrekvens</string>
+    <string name="scan">Skanna</string>
+    <string name="scan_mode_notice">Skanningsläge: rikta mot en kod, dess innehåll visas automatiskt</string>
 </resources>

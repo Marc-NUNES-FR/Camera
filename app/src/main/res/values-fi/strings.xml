@@ -46,4 +46,16 @@
     <string name="video">Video</string>
     <string name="save_photo_video_location">Tallenna kuvien ja videoiden sijainnit</string>
     <string name="max_brightness">Näytönkirkkauden maksimi esikatselussa</string>
+    <string name="settings_level_indicator">Näytä vesivaaka­indikaattori esikatselussa</string>
+    <string name="settings_level_auto_capture">Ota kuva automaattisesti, kun vesivaaka pysyy vakaana</string>
+    <string name="level_auto_capture_delay">Vakaa aika ennen tallennusta: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skannaa QR-koodeja ja viivakoodeja</string>
+    <string name="barcode_detected">Koodi havaittu</string>
+    <string name="barcode_copy">Kopioi</string>
+    <string name="barcode_open">Avaa</string>
+    <string name="video_quality_and_frame_rate">Videon laatu ja kuvataajuus</string>
+    <string name="quality">Laatu</string>
+    <string name="frame_rate">Kuvataajuus</string>
+    <string name="scan">Skannaa</string>
+    <string name="scan_mode_notice">Skannaustila: osoita koodia, sen sisältö avautuu automaattisesti</string>
 </resources>

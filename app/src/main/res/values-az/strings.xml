@@ -45,4 +45,17 @@
     <string name="toggle_timer">Taymer moduna keçid</string>
     <string name="video">Video</string>
     <string name="save_photo_video_location">Foto və video məkanını yaddaşda saxlayın</string>
+    <string name="max_brightness">Önbaxışda maksimal ekran parlaqlığı</string>
+    <string name="settings_level_indicator">Önbaxışda səviyyə göstəricisini göstər</string>
+    <string name="settings_level_auto_capture">Səviyyə sabit qaldıqda avtomatik şəkil çək</string>
+    <string name="level_auto_capture_delay">Çəkilmədən əvvəl sabitlik müddəti: %1$.1f san</string>
+    <string name="settings_barcode_scanner">QR kodlarını və barkodları skan et</string>
+    <string name="barcode_detected">Kod aşkarlandı</string>
+    <string name="barcode_copy">Kopyala</string>
+    <string name="barcode_open">Aç</string>
+    <string name="video_quality_and_frame_rate">Video keyfiyyəti və kadr tezliyi</string>
+    <string name="quality">Keyfiyyət</string>
+    <string name="frame_rate">Kadr tezliyi</string>
+    <string name="scan">Skan et</string>
+    <string name="scan_mode_notice">Skan rejimi: koda yönəldin, məzmunu avtomatik görünəcək</string>
 </resources>

@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Qualitat de compressió fotogràfica</string>
     <string name="shutter">Obturador</string>
     <string name="max_brightness">Lluminositat màxima de la pantalla a la vista prèvia</string>
+    <string name="settings_level_indicator">Mostra un indicador de nivell a la previsualització</string>
+    <string name="settings_level_auto_capture">Fes una foto automàticament quan el nivell es mantingui estable</string>
+    <string name="level_auto_capture_delay">Temps d\'estabilitat abans de la captura: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Escaneja codis QR i codis de barres</string>
+    <string name="barcode_detected">Codi detectat</string>
+    <string name="barcode_copy">Copia</string>
+    <string name="barcode_open">Obre</string>
+    <string name="video_quality_and_frame_rate">Qualitat de vídeo i freqüència</string>
+    <string name="quality">Qualitat</string>
+    <string name="frame_rate">Freqüència</string>
+    <string name="scan">Escaneja</string>
+    <string name="scan_mode_notice">Mode escaneig: apunta a un codi i el seu contingut apareixerà automàticament</string>
 </resources>

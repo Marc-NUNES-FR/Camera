@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Kvalita kompresie fotiek</string>
     <string name="shutter">Spúšť</string>
     <string name="max_brightness">Jas</string>
+    <string name="settings_level_indicator">Zobraziť v náhľade indikátor vyrovnania</string>
+    <string name="settings_level_auto_capture">Automaticky odfotiť, keď je vodováha stabilná</string>
+    <string name="level_auto_capture_delay">Doba pokoja pred záberom: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skenovať QR kódy a čiarové kódy</string>
+    <string name="barcode_detected">Kód rozpoznaný</string>
+    <string name="barcode_copy">Kopírovať</string>
+    <string name="barcode_open">Otvoriť</string>
+    <string name="video_quality_and_frame_rate">Kvalita videa a snímková frekvencia</string>
+    <string name="quality">Kvalita</string>
+    <string name="frame_rate">Snímková frekvencia</string>
+    <string name="scan">Skenovať</string>
+    <string name="scan_mode_notice">Režim skenovania: zamierte na kód, jeho obsah sa zobrazí automaticky</string>
 </resources>

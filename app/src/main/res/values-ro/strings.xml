@@ -46,4 +46,16 @@
     <string name="toggle_timer">Comutare temporizator</string>
     <string name="video">Video</string>
     <string name="max_brightness">Luminozitatea maximă a ecranului în previzualizare</string>
+    <string name="settings_level_indicator">Afișează un indicator de nivel în previzualizare</string>
+    <string name="settings_level_auto_capture">Fă o fotografie automat când nivelul rămâne stabil</string>
+    <string name="level_auto_capture_delay">Timp de stabilitate înainte de captură: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Scanează coduri QR și coduri de bare</string>
+    <string name="barcode_detected">Cod detectat</string>
+    <string name="barcode_copy">Copiază</string>
+    <string name="barcode_open">Deschide</string>
+    <string name="video_quality_and_frame_rate">Calitate video și frecvența cadrelor</string>
+    <string name="quality">Calitate</string>
+    <string name="frame_rate">Frecvența cadrelor</string>
+    <string name="scan">Scanează</string>
+    <string name="scan_mode_notice">Mod de scanare: îndreaptă spre un cod, conținutul său apare automat</string>
 </resources>

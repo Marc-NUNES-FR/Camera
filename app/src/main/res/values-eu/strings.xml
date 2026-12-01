@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">Argazkien trinkotze kalitatea</string>
     <string name="shutter">Obturadorea</string>
     <string name="max_brightness">Pantailaren distira maximoa aurrebistan</string>
+    <string name="settings_level_indicator">Erakutsi maila-adierazle bat aurrebistean</string>
+    <string name="settings_level_auto_capture">Atera argazki bat automatikoki maila egonkorra dagoenean</string>
+    <string name="level_auto_capture_delay">Egonkortasun-denbora kaptura aurretik: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Eskaneatu QR kodetu eta barra-kodetu</string>
+    <string name="barcode_detected">Kodea detektatuta</string>
+    <string name="barcode_copy">Kopiatu</string>
+    <string name="barcode_open">Ireki</string>
+    <string name="video_quality_and_frame_rate">Bideoaren kalitatea eta fotograma-abiadura</string>
+    <string name="quality">Kalitatea</string>
+    <string name="frame_rate">Fotograma-abiadura</string>
+    <string name="scan">Eskaneatu</string>
+    <string name="scan_mode_notice">Eskaneatzeko modua: apuntu kode batera, bere edukia automatikoki agertuko da</string>
 </resources>

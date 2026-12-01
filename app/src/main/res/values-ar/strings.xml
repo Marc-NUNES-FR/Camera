@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">جودة ضغط الصور</string>
     <string name="shutter">الغالق</string>
     <string name="max_brightness">أقصى سطوع للشاشة في المعاينة</string>
+    <string name="settings_level_indicator">عرض مؤشر الاستواء في المعاينة</string>
+    <string name="settings_level_auto_capture">التقاط صورة تلقائيًا عندما يبقى مؤشر الاستواء ثابتًا</string>
+    <string name="level_auto_capture_delay">مدة الثبات قبل الالتقاط: %1$.1f ث</string>
+    <string name="settings_barcode_scanner">مسح رموز QR والباركود</string>
+    <string name="barcode_detected">تم اكتشاف رمز</string>
+    <string name="barcode_copy">نسخ</string>
+    <string name="barcode_open">فتح</string>
+    <string name="video_quality_and_frame_rate">جودة الفيديو ومعدل الإطارات</string>
+    <string name="quality">الجودة</string>
+    <string name="frame_rate">معدل الإطارات</string>
+    <string name="scan">مسح</string>
+    <string name="scan_mode_notice">وضع المسح: وجّه الكاميرا نحو رمز وسيظهر محتواه تلقائيًا</string>
 </resources>

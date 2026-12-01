@@ -41,4 +41,21 @@
     <string name="shutter">Lukker</string>
     <string name="maximize_quality">Maksimer kvalitet</string>
     <string name="minimize_latency">Minimer forsinkelse</string>
+    <string name="capture_mode">Opptaksmodus</string>
+    <string name="toggle_timer">Bytt timermodus</string>
+    <string name="save_photo_video_location">Lagre plasseringen til bilder og videoer</string>
+    <string name="max_brightness">Maks skjermlysstyrke i forhåndsvisning</string>
+    <string name="settings_level_indicator">Vis en vaterindikator i forhåndsvisningen</string>
+    <string name="settings_level_auto_capture">Ta et bilde automatisk når vateren forblir stabil</string>
+    <string name="level_auto_capture_delay">Stabil tid før opptak: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skann QR-koder og strekkoder</string>
+    <string name="barcode_detected">Kode oppdaget</string>
+    <string name="barcode_copy">Kopier</string>
+    <string name="barcode_open">Åpne</string>
+    <string name="video_quality_and_frame_rate">Videokvalitet og bildefrekvens</string>
+    <string name="quality">Kvalitet</string>
+    <string name="frame_rate">Bildefrekvens</string>
+    <string name="scan">Skann</string>
+    <string name="scan_mode_notice">Skannemodus: pek på en kode, innholdet vises automatisk</string>
+    <string name="video">Video</string>
 </resources>

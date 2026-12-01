@@ -40,4 +40,22 @@
     <string name="save_photo_metadata">Запазване на снимкови exif метаданни</string>
     <string name="photo_compression_quality">Ниво на компресия на снимките</string>
     <string name="shutter">Затвор</string>
+    <string name="capture_mode">Режим на заснемане</string>
+    <string name="maximize_quality">Максимизиране на качеството</string>
+    <string name="minimize_latency">Минимизиране на закъснението</string>
+    <string name="toggle_timer">Превключване на таймера</string>
+    <string name="save_photo_video_location">Запазване на местоположението на снимките и клиповете</string>
+    <string name="max_brightness">Максимална яркост на екрана в прегледа</string>
+    <string name="settings_level_indicator">Показване на индикатор за нивото в прегледа</string>
+    <string name="settings_level_auto_capture">Автоматично заснемане на снимка, когато нивото остане стабилно</string>
+    <string name="level_auto_capture_delay">Време на стабилност пред заснемането: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Сканиране на QR кодове и баркодове</string>
+    <string name="barcode_detected">Открит е код</string>
+    <string name="barcode_copy">Копиране</string>
+    <string name="barcode_open">Отваряне</string>
+    <string name="video_quality_and_frame_rate">Видео качество и честота на кадрите</string>
+    <string name="quality">Качество</string>
+    <string name="frame_rate">Честота на кадрите</string>
+    <string name="scan">Сканиране</string>
+    <string name="scan_mode_notice">Режим на сканиране: насочете към код, съдържанието му ще се покаже автоматично</string>
 </resources>

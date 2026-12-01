@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">Lagra posisjonen til bilete og videoar</string>
     <string name="max_brightness">Full ljosstyrke ved førehandssyning</string>
     <string name="video">Video</string>
+    <string name="settings_level_indicator">Vis ein vassrettindikator i førehandsvisinga</string>
+    <string name="settings_level_auto_capture">Ta eit bilete automatisk når vassretta forblir stabil</string>
+    <string name="level_auto_capture_delay">Stabil tid før opptak: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skann QR-kodar og strekkodar</string>
+    <string name="barcode_detected">Kode oppdaga</string>
+    <string name="barcode_copy">Kopier</string>
+    <string name="barcode_open">Opna</string>
+    <string name="video_quality_and_frame_rate">Videokvalitet og bildefrekvens</string>
+    <string name="quality">Kvalitet</string>
+    <string name="frame_rate">Bildefrekvens</string>
+    <string name="scan">Skann</string>
+    <string name="scan_mode_notice">Skannemodus: peik på ein kode, innhaldet visast automatisk</string>
 </resources>

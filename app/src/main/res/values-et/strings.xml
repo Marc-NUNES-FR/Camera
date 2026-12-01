@@ -46,4 +46,16 @@
     <string name="shutter">Katik</string>
     <string name="video">Video</string>
     <string name="max_brightness">Ekraani suurim eredus eelvaates</string>
+    <string name="settings_level_indicator">Kuva eelvaates tasapinnaindikaatorit</string>
+    <string name="settings_level_auto_capture">Tee foto automaatselt, kui tasapind jääb stabiilseks</string>
+    <string name="level_auto_capture_delay">Stabiilne aeg enne jäädvustust: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skanni QR-koode ja viivakoode</string>
+    <string name="barcode_detected">Kood tuvastatud</string>
+    <string name="barcode_copy">Kopeeri</string>
+    <string name="barcode_open">Ava</string>
+    <string name="video_quality_and_frame_rate">Video kvaliteet ja kaadrisagedus</string>
+    <string name="quality">Kvaliteet</string>
+    <string name="frame_rate">Kaadrisagedus</string>
+    <string name="scan">Skanni</string>
+    <string name="scan_mode_notice">Skannimisrežiim: sihi kood, selle sisu avaneb automaatselt</string>
 </resources>

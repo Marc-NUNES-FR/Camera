@@ -40,4 +40,22 @@
     <string name="save_photo_metadata">ഫോട്ടോ exif മെറ്റാഡാറ്റ സംരക്ഷിക്കുക</string>
     <string name="photo_compression_quality">ഫോട്ടോ കംപ്രഷൻ ക്വാളിറ്റി</string>
     <string name="shutter">ഷട്ടർ</string>
+    <string name="capture_mode">ക്യാപ്ചർ മോഡ്</string>
+    <string name="maximize_quality">ഗുണനിലവാരം പരമാവധിയാക്കുക</string>
+    <string name="minimize_latency">വൈകൽ കുറയ്ക്കുക</string>
+    <string name="toggle_timer">ടൈമർ മോഡ് മാറ്റുക</string>
+    <string name="save_photo_video_location">ഫോട്ടോ, വീഡിയോ സ്ഥലം സംരക്ഷിക്കുക</string>
+    <string name="max_brightness">പ്രിവ്യൂവിൽ പരമാവധി സ്ക്രീൻ തെളിച്ചം</string>
+    <string name="settings_level_indicator">പ്രിവ്യൂവിൽ ലെവൽ സൂചകം കാണിക്കുക</string>
+    <string name="settings_level_auto_capture">ലെവൽ സ്ഥിരമായി നിൽക്കുമ്പോൾ സ്വയമേവ ഫോട്ടോ എടുക്കുക</string>
+    <string name="level_auto_capture_delay">ക്യാപ്ചറിന് മുമ്പുള്ള സ്ഥിര സമയം: %1$.1f സെ</string>
+    <string name="settings_barcode_scanner">QR കോഡുകളും ബാർകോഡുകളും സ്കാൻ ചെയ്യുക</string>
+    <string name="barcode_detected">കോഡ് കണ്ടെത്തി</string>
+    <string name="barcode_copy">പകർത്തുക</string>
+    <string name="barcode_open">തുറക്കുക</string>
+    <string name="video_quality_and_frame_rate">വീഡിയോ നിലവാരവും ഫ്രെയിം നിരക്കും</string>
+    <string name="quality">നിലവാരം</string>
+    <string name="frame_rate">ഫ്രെയിം നിരക്ക്</string>
+    <string name="scan">സ്കാൻ</string>
+    <string name="scan_mode_notice">സ്കാൻ മോഡ്: ഒരു കോഡിലേക്ക് ചൂണ്ടുക, അതിലെ ഉള്ളടക്കം സ്വയമേവ പ്രത്യക്ഷപ്പെടും</string>
 </resources>
