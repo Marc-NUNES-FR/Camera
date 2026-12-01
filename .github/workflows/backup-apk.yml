@@ -54,7 +54,7 @@ jobs:
 
           cd /tmp/backup-ws
           mkdir -p backups
-          cp "$OLDPWD/$apk_path" "backups/Calculator-debug-$date_tag.apk"
+          cp "$OLDPWD/$apk_path" "backups/Camera-debug-$date_tag.apk"
           ls backups/*.apk | sort -r | tail -n +$((keep + 1)) | xargs -r rm -f
           echo "Contenu de la branche backup :"
           ls -lh backups/
