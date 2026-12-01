@@ -44,11 +44,29 @@ class BarcodeAnalyzer(
         val luminance = buildLuminanceSource(plane, image.width, image.height) ?: return null
         val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
 
-        val result = decode(upright) { BinaryBitmap(HybridBinarizer(it)) }
-            ?: decode(upright) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
-            ?: return null
+        for (source in listOf(upright) + buildCroppedSources(upright)) {
+            val result = decode(source) { BinaryBitmap(HybridBinarizer(it)) }
+                ?: decode(source) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
+                ?: continue
 
-        return ScannedBarcode(result.text, result.barcodeFormat)
+            return ScannedBarcode(result.text, result.barcodeFormat)
+        }
+        return null
+    }
+
+    private fun buildCroppedSources(source: LuminanceSource): List<LuminanceSource> {
+        val results = mutableListOf<LuminanceSource>()
+        for (fraction in CROP_FRACTIONS) {
+            val cropWidth = (source.width * fraction).toInt()
+            val cropHeight = (source.height * fraction).toInt()
+            if (cropWidth < MIN_CROP_SIZE || cropHeight < MIN_CROP_SIZE) {
+                continue
+            }
+            val left = (source.width - cropWidth) / 2
+            val top = (source.height - cropHeight) / 2
+            results.add(source.crop(left, top, cropWidth, cropHeight))
+        }
+        return results
     }
 
     private fun buildLuminanceSource(
@@ -121,6 +139,9 @@ class BarcodeAnalyzer(
     companion object {
         private const val FULL_ROTATION_DEGREES = 360
         private const val QUARTER_ROTATION_DEGREES = 90
+        private const val MIN_CROP_SIZE = 200
+
+        private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
 
         private val SUPPORTED_FORMATS = listOf(
             BarcodeFormat.QR_CODE,
