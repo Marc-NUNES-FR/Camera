@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.abs
+import kotlin.math.min
 
 class LevelIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -19,13 +20,13 @@ class LevelIndicatorView @JvmOverloads constructor(
         private const val PITCH_RANGE_DEGREES = 90f
         private const val GRID_DIVISIONS = 3
         private const val GRID_LINE_WIDTH = 1f
-        private const val HORIZON_LINE_WIDTH = 2f
+        private const val BAR_LINE_WIDTH = 2f
         private const val CROSSHAIR_LINE_WIDTH = 1.5f
-        private const val CROSSHAIR_LENGTH = 8f
+        private const val CROSSHAIR_HALF_LENGTH = 10f
+        private const val BAR_LENGTH_RATIO = 0.23f
+        private const val BAR_REST_OFFSET_RATIO = 0.07f
+        private const val BAR_PITCH_OFFSET_RATIO = 0.13f
         private const val GRID_ALPHA = 64
-        private const val HORIZON_OVERSCAN_RATIO = 0.1f
-        private const val HORIZON_ALPHA_TILTED = 230
-        private const val HORIZON_ALPHA_LEVEL = 255
         private const val WHITE_COLOR = Color.WHITE
         private val LEVEL_COLOR = Color.rgb(128, 230, 224)
         private val TILTED_COLOR = Color.rgb(240, 205, 80)
@@ -43,16 +44,14 @@ class LevelIndicatorView @JvmOverloads constructor(
         strokeWidth = density * GRID_LINE_WIDTH
     }
 
-    private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = density * HORIZON_LINE_WIDTH
-        strokeCap = Paint.Cap.ROUND
+        strokeWidth = density * BAR_LINE_WIDTH
     }
 
     private val crosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = WHITE_COLOR
-        alpha = HORIZON_ALPHA_TILTED
         strokeWidth = density * CROSSHAIR_LINE_WIDTH
         strokeCap = Paint.Cap.ROUND
     }
@@ -64,18 +63,8 @@ class LevelIndicatorView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
 
-        val isLevel = isLevel()
-        val currentColor = if (isLevel) LEVEL_COLOR else TILTED_COLOR
-        horizonPaint.color = currentColor
-        horizonPaint.alpha = if (isLevel) HORIZON_ALPHA_LEVEL else HORIZON_ALPHA_TILTED
-
-        drawCrosshair(canvas, cx, cy, currentColor)
-
-        canvas.save()
-        canvas.rotate(rollDegrees, cx, cy)
-        val overscan = width * HORIZON_OVERSCAN_RATIO
-        canvas.drawLine(-overscan, cy, width + overscan, cy, horizonPaint)
-        canvas.restore()
+        drawPitchBar(canvas, cx, cy)
+        drawCrosshair(canvas, cx, cy)
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -89,18 +78,36 @@ class LevelIndicatorView @JvmOverloads constructor(
         }
     }
 
-    private fun drawCrosshair(canvas: Canvas, cx: Float, cy: Float, color: Int) {
-        crosshairPaint.color = color
-        val halfLength = CROSSHAIR_LENGTH * density
+    private fun drawPitchBar(canvas: Canvas, cx: Float, cy: Float) {
+        val isLevel = isLevel()
+        barPaint.color = if (isLevel) LEVEL_COLOR else TILTED_COLOR
+
+        val pitchError = pitchErrorDegrees()
+        val offsetRatio = BAR_REST_OFFSET_RATIO +
+                BAR_PITCH_OFFSET_RATIO * (pitchError / PITCH_RANGE_DEGREES)
+        val barY = cy - offsetRatio * height
+        val barHalfLength = BAR_LENGTH_RATIO * width / 2f
+
+        canvas.save()
+        canvas.rotate(rollDegrees, cx, cy)
+        canvas.drawLine(cx - barHalfLength, barY, cx + barHalfLength, barY, barPaint)
+        canvas.restore()
+    }
+
+    private fun drawCrosshair(canvas: Canvas, cx: Float, cy: Float) {
+        val halfLength = CROSSHAIR_HALF_LENGTH * density
         canvas.drawLine(cx - halfLength, cy, cx + halfLength, cy, crosshairPaint)
         canvas.drawLine(cx, cy - halfLength, cx, cy + halfLength, crosshairPaint)
     }
 
+    private fun pitchErrorDegrees(): Float {
+        val flatError = abs(pitchDegrees)
+        val uprightError = abs(abs(pitchDegrees) - PITCH_RANGE_DEGREES)
+        return min(flatError, uprightError)
+    }
+
     private fun isLevel(): Boolean {
-        val isRollLevel = abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES
-        val isPitchFlat = abs(pitchDegrees) <= LEVEL_TOLERANCE_DEGREES
-        val isPitchUpright = abs(abs(pitchDegrees) - PITCH_RANGE_DEGREES) <= LEVEL_TOLERANCE_DEGREES
-        return isRollLevel && (isPitchFlat || isPitchUpright)
+        return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES && pitchErrorDegrees() <= LEVEL_TOLERANCE_DEGREES
     }
 
     fun onOrientationChanged(pitch: Float, roll: Float) {
