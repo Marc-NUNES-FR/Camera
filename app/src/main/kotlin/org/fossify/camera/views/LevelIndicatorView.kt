@@ -25,7 +25,7 @@ class LevelIndicatorView @JvmOverloads constructor(
         private const val CROSSHAIR_HALF_LENGTH = 10f
         private const val BAR_LENGTH_RATIO = 0.23f
         private const val BAR_REST_OFFSET_RATIO = 0.07f
-        private const val BAR_PITCH_OFFSET_RATIO = 0.13f
+        private const val BAR_ROLL_TRAVEL_RATIO = 0.12f
         private const val GRID_ALPHA = 64
         private const val WHITE_COLOR = Color.WHITE
         private val LEVEL_COLOR = Color.rgb(128, 230, 224)
@@ -63,8 +63,9 @@ class LevelIndicatorView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
 
-        drawPitchBar(canvas, cx, cy)
-        drawCrosshair(canvas, cx, cy)
+        val isLevel = isLevel()
+        drawLevelBar(canvas, cx, cy, isLevel)
+        drawCrosshair(canvas, cx, cy, isLevel)
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -78,23 +79,24 @@ class LevelIndicatorView @JvmOverloads constructor(
         }
     }
 
-    private fun drawPitchBar(canvas: Canvas, cx: Float, cy: Float) {
-        val isLevel = isLevel()
+    private fun drawLevelBar(canvas: Canvas, cx: Float, cy: Float, isLevel: Boolean) {
         barPaint.color = if (isLevel) LEVEL_COLOR else TILTED_COLOR
 
-        val pitchError = pitchErrorDegrees()
-        val offsetRatio = BAR_REST_OFFSET_RATIO +
-                BAR_PITCH_OFFSET_RATIO * (pitchError / PITCH_RANGE_DEGREES)
-        val barY = cy - offsetRatio * height
+        val offsetX = rollDegrees / PITCH_RANGE_DEGREES * BAR_ROLL_TRAVEL_RATIO * width
+        val barY = cy - BAR_REST_OFFSET_RATIO * height
         val barHalfLength = BAR_LENGTH_RATIO * width / 2f
 
-        canvas.save()
-        canvas.rotate(rollDegrees, cx, cy)
-        canvas.drawLine(cx - barHalfLength, barY, cx + barHalfLength, barY, barPaint)
-        canvas.restore()
+        canvas.drawLine(
+            cx + offsetX - barHalfLength,
+            barY,
+            cx + offsetX + barHalfLength,
+            barY,
+            barPaint,
+        )
     }
 
-    private fun drawCrosshair(canvas: Canvas, cx: Float, cy: Float) {
+    private fun drawCrosshair(canvas: Canvas, cx: Float, cy: Float, isLevel: Boolean) {
+        crosshairPaint.color = if (isLevel) LEVEL_COLOR else WHITE_COLOR
         val halfLength = CROSSHAIR_HALF_LENGTH * density
         canvas.drawLine(cx - halfLength, cy, cx + halfLength, cy, crosshairPaint)
         canvas.drawLine(cx, cy - halfLength, cx, cy + halfLength, crosshairPaint)
