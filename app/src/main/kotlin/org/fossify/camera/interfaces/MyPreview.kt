@@ -21,4 +21,6 @@ interface MyPreview {
     fun showChangeResolution()
 
     fun restartCamera()
+
+    fun setScanMode(enabled: Boolean)
 }

@@ -54,6 +54,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val ANIMATION_DURATION = 500L
         private const val PHOTO_MODE_INDEX = 1
         private const val VIDEO_MODE_INDEX = 0
+        private const val SCAN_MODE_INDEX = 2
         private const val MIN_SWIPE_DISTANCE_X = 100
         private const val TIMER_2_SECONDS = 2001
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
@@ -88,9 +89,18 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mOriginalBrightness: Float? = null
     private var mActiveBarcodeDialogText: String? = null
     private var mAppliedBarcodeScanner: Boolean? = null
+    private var mIsScanModeEnabled = false
+    private var mActiveOcrText: String? = null
+    private var mLastReportedOcrText: String? = null
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
+            if (tab.position == SCAN_MODE_INDEX) {
+                enterScanMode()
+                return
+            }
+
+            exitScanMode()
             handlePermission(PERMISSION_RECORD_AUDIO) {
                 if (it) {
                     when (tab.position) {
@@ -203,6 +213,36 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
         binding.cameraModeTab.getTabAt(VIDEO_MODE_INDEX)?.select()
         setTabListener()
+    }
+
+    private fun selectScanTab(triggerListener: Boolean = false) {
+        if (!triggerListener) {
+            removeTabListener()
+        }
+        binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.select()
+        setTabListener()
+    }
+
+    private fun enterScanMode() {
+        if (mIsScanModeEnabled) {
+            return
+        }
+
+        mIsScanModeEnabled = true
+        mPreview?.setScanMode(true)
+        if (!isInPhotoMode()) {
+            mPreview?.initPhotoMode()
+        }
+        toast(R.string.scan_mode_notice)
+    }
+
+    private fun exitScanMode() {
+        if (!mIsScanModeEnabled) {
+            return
+        }
+
+        mIsScanModeEnabled = false
+        mPreview?.setScanMode(false)
     }
 
     private fun setTabListener() {
@@ -587,7 +627,11 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         updateShutterLevelTint()
         closeOptions()
         setupPreviewImage(true)
-        selectPhotoTab()
+        if (mIsScanModeEnabled) {
+            selectScanTab()
+        } else {
+            selectPhotoTab()
+        }
     }
 
     override fun onInitVideoMode() {
@@ -1127,6 +1171,38 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             }
 
             dialog.show()
+        }
+    }
+
+    override fun onOcrDetected(text: String) {
+        if (text.isBlank() || text == mLastReportedOcrText || mActiveOcrText != null) {
+            return
+        }
+
+        mLastReportedOcrText = text
+        showTextDialog(text)
+    }
+
+    private fun showTextDialog(text: String) {
+        runOnUiThread {
+            if (mActiveOcrText != null) {
+                return@runOnUiThread
+            }
+
+            mActiveOcrText = text
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ocr_detected)
+                .setMessage(text)
+                .setCancelable(true)
+                .setOnDismissListener {
+                    mActiveOcrText = null
+                    mLastReportedOcrText = null
+                }
+                .setPositiveButton(R.string.barcode_copy) { _, _ ->
+                    copyToClipboard(text)
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
         }
     }
 

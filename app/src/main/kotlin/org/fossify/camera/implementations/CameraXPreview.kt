@@ -83,7 +83,9 @@ import org.fossify.camera.helpers.ImageUtil
 import org.fossify.camera.helpers.MediaOutputHelper
 import org.fossify.camera.helpers.MediaSizeStore
 import org.fossify.camera.helpers.MediaSoundHelper
+import org.fossify.camera.helpers.OcrEngine
 import org.fossify.camera.helpers.PinchToZoomOnScaleGestureListener
+import org.fossify.camera.helpers.ScanModeAnalyzer
 import org.fossify.camera.helpers.SimpleLocationManager
 import org.fossify.camera.helpers.VideoQualityManager
 import org.fossify.camera.interfaces.MyPreview
@@ -185,6 +187,10 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
+    private var scanMode = false
+
+    private val ocrEngine: OcrEngine by lazy { OcrEngine(activity) }
+
     private val barcodeExecutor: ExecutorService by lazy {
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "BarcodeAnalyzer").apply { isDaemon = true }
@@ -241,7 +247,7 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
-        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
+        val analysisUseCase = if (config.barcodeScanner || scanMode) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
         camera = if (isFullSize) {
@@ -278,13 +284,26 @@ class CameraXPreview(
         startCamera()
     }
 
+    override fun setScanMode(enabled: Boolean) {
+        if (scanMode == enabled) {
+            return
+        }
+        scanMode = enabled
+        restartCamera()
+    }
+
     private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
+        val analyzer = if (scanMode) {
+            ScanModeAnalyzer(ocrEngine, listener::onBarcodeDetected, listener::onOcrDetected)
+        } else {
+            BarcodeAnalyzer(listener::onBarcodeDetected)
+        }
         return ImageAnalysis.Builder()
             .setTargetRotation(rotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
             .apply {
-                setAnalyzer(barcodeExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
+                setAnalyzer(barcodeExecutor, analyzer)
             }
     }
 
@@ -492,6 +511,7 @@ class CameraXPreview(
 
     override fun onDestroy(owner: LifecycleOwner) {
         barcodeExecutor.shutdown()
+        ocrEngine.release()
     }
 
     override fun isInPhotoMode(): Boolean {

@@ -60,6 +60,9 @@
     <string name="barcode_detected">Code detected</string>
     <string name="barcode_copy">Copy</string>
     <string name="barcode_open">Open</string>
+    <string name="scan">Scan</string>
+    <string name="scan_mode_notice">Scan mode: slower, photo only — codes and text are detected automatically</string>
+    <string name="ocr_detected">Text detected</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
