@@ -28,7 +28,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleFossDebug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Store APK in backup branch (keep last 2)
         env:
@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           keep=2
           date_tag=$(date +%Y-%m-%d)
-          apk_path=$(ls -t app/build/outputs/apk/foss/debug/*.apk | head -1)
+          apk_path=$(ls -t app/build/outputs/apk/debug/*.apk | head -1)
           echo "APK à sauvegarder : $apk_path"
 
           git config user.name "github-actions[bot]"
