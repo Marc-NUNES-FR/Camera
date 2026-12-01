@@ -431,7 +431,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
         mLevelSensorManager = LevelSensorManager(
             this,
-            photoOrientationDegrees = { mLastPhotoOrientationDegrees },
+            photoOrientationDegrees = {
+                when (binding.previewView.display?.rotation) {
+                    Surface.ROTATION_90 -> 90
+                    Surface.ROTATION_180 -> 180
+                    Surface.ROTATION_270 -> -90
+                    else -> mLastPhotoOrientationDegrees
+                }
+            },
             onOrientationChanged = { pitch, roll ->
                 mLevelIndicatorView?.onOrientationChanged(pitch, roll)
                 updateShutterLevelTint()
