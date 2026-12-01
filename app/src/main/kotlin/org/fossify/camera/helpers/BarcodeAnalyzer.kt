@@ -9,6 +9,8 @@ import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
+import com.google.zxing.Result
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import org.fossify.camera.models.ScannedBarcode
 
@@ -31,8 +33,7 @@ class BarcodeAnalyzer(
             if (barcode != null) {
                 onBarcodeDetected(barcode)
             }
-        } catch (e: Exception) {
-            // decoding failures are expected on most frames
+        } catch (ignored: Exception) {
         } finally {
             image.close()
         }
@@ -40,35 +41,81 @@ class BarcodeAnalyzer(
 
     private fun decode(image: ImageProxy): ScannedBarcode? {
         val plane = image.planes.firstOrNull() ?: return null
-        val buffer = plane.buffer
-        val bytes = ByteArray(buffer.remaining())
-        buffer.get(bytes)
-        var source: LuminanceSource = PlanarYUVLuminanceSource(
-            bytes,
-            plane.rowStride,
-            image.height,
-            0,
-            0,
-            image.width,
-            image.height,
-            false,
-        )
+        val luminance = buildLuminanceSource(plane, image.width, image.height) ?: return null
+        val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
 
-        val counterClockwiseRotations =
-            (FULL_ROTATION_DEGREES - image.imageInfo.rotationDegrees) / QUARTER_ROTATION_DEGREES
-        repeat(counterClockwiseRotations) {
-            source = source.rotateCounterClockwise()
+        val result = decode(upright) { HybridBinarizer(it) }
+            ?: decode(upright) { GlobalHistogramBinarizer(it) }
+            ?: return null
+
+        return ScannedBarcode(result.text, result.barcodeFormat)
+    }
+
+    private fun buildLuminanceSource(
+        plane: ImageProxy.PlaneProxy,
+        width: Int,
+        height: Int,
+    ): LuminanceSource? {
+        val buffer = plane.buffer
+        if (buffer.remaining() <= 0) {
+            return null
         }
 
-        val result = try {
-            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
-        } catch (e: ReaderException) {
+        val pixelStride = plane.pixelStride
+        if (pixelStride == 1) {
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            return PlanarYUVLuminanceSource(
+                bytes,
+                plane.rowStride,
+                height,
+                0,
+                0,
+                width,
+                height,
+                false,
+            )
+        }
+
+        val bytes = ByteArray(width * height)
+        for (row in 0 until height) {
+            val rowStart = row * plane.rowStride
+            for (column in 0 until width) {
+                val bufferIndex = rowStart + column * pixelStride
+                if (bufferIndex >= buffer.limit()) {
+                    return null
+                }
+                bytes[row * width + column] = buffer.get(bufferIndex)
+            }
+        }
+        return PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
+    }
+
+    private fun rotateToUpright(
+        source: LuminanceSource,
+        rotationDegrees: Int,
+    ): LuminanceSource {
+        var result = source
+        val counterClockwiseRotations =
+            (FULL_ROTATION_DEGREES - rotationDegrees) % FULL_ROTATION_DEGREES /
+                    QUARTER_ROTATION_DEGREES
+        repeat(counterClockwiseRotations) {
+            result = result.rotateCounterClockwise()
+        }
+        return result
+    }
+
+    private fun decode(
+        source: LuminanceSource,
+        binarizer: (LuminanceSource) -> BinaryBitmap,
+    ): Result? {
+        return try {
+            reader.decode(binarizer(source))
+        } catch (ignored: ReaderException) {
             null
         } finally {
             reader.reset()
-        } ?: return null
-
-        return ScannedBarcode(result.text, result.barcodeFormat)
+        }
     }
 
     companion object {

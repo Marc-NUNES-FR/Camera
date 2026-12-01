@@ -23,6 +23,7 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestOptions
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import org.fossify.camera.BuildConfig
 import org.fossify.camera.R
@@ -54,8 +55,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val MIN_SWIPE_DISTANCE_X = 100
         private const val TIMER_2_SECONDS = 2001
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
-        private const val BARCODE_RESULT_DURATION = 4000L
-        private const val DUPLICATE_BARCODE_INTERVAL = 2000L
+        private const val BARCODE_URL_PREFIX_HTTP = "http://"
+        private const val BARCODE_URL_PREFIX_HTTPS = "https://"
     }
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -75,9 +76,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mLastHandledOrientation = 0
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
-    private var mLastBarcodeText: String? = null
-    private var mLastBarcodeTime = 0L
-    private var mBarcodeResultHideRunnable: Runnable? = null
+    private var mActiveBarcodeDialogText: String? = null
     private var mAppliedBarcodeScanner: Boolean? = null
 
     private val tabSelectedListener = object : TabSelectedListener {
@@ -374,11 +373,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         )
         mLevelIndicatorView = binding.levelIndicator
 
-        binding.barcodeResult.setOnClickListener {
-            mLastBarcodeText?.let { text ->
-                copyToClipboard(text)
-            }
-        }
         updateBarcodeScannerViews()
 
         setupPreviewImage(true)
@@ -1030,26 +1024,45 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     override fun onBarcodeDetected(barcode: ScannedBarcode) {
-        val now = System.currentTimeMillis()
-        if (barcode.text == mLastBarcodeText &&
-            now - mLastBarcodeTime < DUPLICATE_BARCODE_INTERVAL
-        ) {
+        if (barcode.text.isBlank() || barcode.text == mActiveBarcodeDialogText) {
             return
         }
 
-        mLastBarcodeText = barcode.text
-        mLastBarcodeTime = now
-        showBarcodeResult(barcode)
+        mActiveBarcodeDialogText = barcode.text
+        showBarcodeDialog(barcode)
     }
 
-    private fun showBarcodeResult(barcode: ScannedBarcode) = binding.apply {
-        barcodeResult.text = barcode.text
-        barcodeResult.beVisible()
-        mBarcodeResultHideRunnable?.let(barcodeResult::removeCallbacks)
-        mBarcodeResultHideRunnable = Runnable {
-            barcodeResult.beGone()
+    private fun showBarcodeDialog(barcode: ScannedBarcode) {
+        runOnUiThread {
+            val formatName = barcode.format.name.replace('_', ' ')
+            val isUrl = barcode.text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
+                    barcode.text.startsWith(BARCODE_URL_PREFIX_HTTPS)
+
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.barcode_detected)
+                .setMessage("$formatName\n${barcode.text}")
+                .setCancelable(true)
+                .setOnDismissListener {
+                    mActiveBarcodeDialogText = null
+                }
+                .setPositiveButton(if (isUrl) R.string.barcode_open else R.string.barcode_copy) { _, _ ->
+                    if (isUrl) {
+                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(barcode.text)))
+                    } else {
+                        copyToClipboard(barcode.text)
+                    }
+                }
+
+            if (isUrl) {
+                dialog.setNegativeButton(R.string.barcode_copy) { _, _ ->
+                    copyToClipboard(barcode.text)
+                }
+            } else {
+                dialog.setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            }
+
+            dialog.show()
         }
-        barcodeResult.postDelayed(mBarcodeResultHideRunnable, BARCODE_RESULT_DURATION)
     }
 
     override fun mediaSaved(path: String) {

@@ -61,6 +61,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.window.layout.WindowMetricsCalculator
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import com.bumptech.glide.load.ImageHeaderParser.UNKNOWN_ORIENTATION
 import org.fossify.camera.R
 import org.fossify.camera.extensions.checkLocationPermission
@@ -183,6 +185,11 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
+    private val barcodeExecutor: ExecutorService by lazy {
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "BarcodeAnalyzer").apply { isDaemon = true }
+        }
+    }
 
     init {
         bindToLifeCycle()
@@ -234,7 +241,7 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
-        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis() else null
+        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
         camera = if (isFullSize) {
@@ -271,12 +278,13 @@ class CameraXPreview(
         startCamera()
     }
 
-    private fun buildImageAnalysis(): ImageAnalysis {
+    private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
         return ImageAnalysis.Builder()
+            .setTargetRotation(rotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
             .apply {
-                setAnalyzer(mainExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
+                setAnalyzer(barcodeExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
             }
     }
 
@@ -480,6 +488,10 @@ class CameraXPreview(
 
     override fun onStop(owner: LifecycleOwner) {
         orientationEventListener.disable()
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        barcodeExecutor.shutdown()
     }
 
     override fun isInPhotoMode(): Boolean {
