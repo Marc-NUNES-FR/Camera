@@ -2,6 +2,7 @@ package org.fossify.camera.activities
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.widget.SeekBar
 import org.fossify.camera.BuildConfig
 import org.fossify.camera.R
 import org.fossify.camera.databinding.ActivitySettingsBinding
@@ -42,6 +43,7 @@ class SettingsActivity : SimpleActivity() {
         setupVolumeButtonsAsShutter()
         setupMaxBrightness()
         setupLevelIndicator()
+        setupLevelAutoCapture()
         setupBarcodeScanner()
         setupFlipPhotos()
         setupSavePhotoMetadata()
@@ -177,6 +179,33 @@ class SettingsActivity : SimpleActivity() {
             settingsLevelIndicator.toggle()
             config.levelIndicator = settingsLevelIndicator.isChecked
         }
+    }
+
+    private fun setupLevelAutoCapture() = binding.apply {
+        settingsLevelAutoCapture.isChecked = config.levelAutoCapture
+        settingsLevelAutoCaptureDelayHolder.beVisibleIf(config.levelAutoCapture)
+        settingsLevelAutoCaptureHolder.setOnClickListener {
+            settingsLevelAutoCapture.toggle()
+            config.levelAutoCapture = settingsLevelAutoCapture.isChecked
+            settingsLevelAutoCaptureDelayHolder.beVisibleIf(config.levelAutoCapture)
+        }
+
+        val decisecs = config.levelAutoCaptureDecisecs
+        settingsLevelAutoCaptureDelay.progress = decisecs - 1
+        settingsLevelAutoCaptureDelayLabel.text =
+            getString(R.string.level_auto_capture_delay, decisecs / 10f)
+        settingsLevelAutoCaptureDelay.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = progress + 1
+                config.levelAutoCaptureDecisecs = value
+                settingsLevelAutoCaptureDelayLabel.text =
+                    getString(R.string.level_auto_capture_delay, value / 10f)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
     }
 
     private fun setupBarcodeScanner() = binding.apply {

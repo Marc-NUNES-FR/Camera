@@ -10,6 +10,8 @@ import java.io.File
 
 class Config(context: Context) : BaseConfig(context) {
     companion object {
+        const val DEFAULT_LEVEL_AUTO_CAPTURE_DELAY = 10
+
         fun newInstance(context: Context) = Config(context)
     }
 
@@ -106,6 +108,14 @@ class Config(context: Context) : BaseConfig(context) {
     var levelIndicator: Boolean
         get() = prefs.getBoolean(LEVEL_INDICATOR, true)
         set(levelIndicator) = prefs.edit().putBoolean(LEVEL_INDICATOR, levelIndicator).apply()
+
+    var levelAutoCapture: Boolean
+        get() = prefs.getBoolean(LEVEL_AUTO_CAPTURE, false)
+        set(levelAutoCapture) = prefs.edit().putBoolean(LEVEL_AUTO_CAPTURE, levelAutoCapture).apply()
+
+    var levelAutoCaptureDecisecs: Int
+        get() = prefs.getInt(LEVEL_AUTO_CAPTURE_DELAY, DEFAULT_LEVEL_AUTO_CAPTURE_DELAY).coerceIn(1, 30)
+        set(decisecs) = prefs.edit().putInt(LEVEL_AUTO_CAPTURE_DELAY, decisecs.coerceIn(1, 30)).apply()
 
     var barcodeScanner: Boolean
         get() = prefs.getBoolean(BARCODE_SCANNER, true)

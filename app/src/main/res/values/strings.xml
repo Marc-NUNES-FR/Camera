@@ -54,6 +54,8 @@
     <string name="shutter">Shutter</string>
     <string name="max_brightness">Max screen brightness in preview</string>
     <string name="settings_level_indicator">Show a level indicator in the preview</string>
+    <string name="settings_level_auto_capture">Take a photo automatically when the level stays green</string>
+    <string name="level_auto_capture_delay">Steady time before capture: %1$.1f s</string>
     <string name="settings_barcode_scanner">Scan QR codes and barcodes</string>
     <string name="barcode_detected">Code detected</string>
     <string name="barcode_copy">Copy</string>

@@ -10,6 +10,7 @@ import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.*
 import android.widget.LinearLayout
@@ -58,6 +59,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
+        private const val SHAKE_TOLERANCE_DEGREES = 1f
         private val SHUTTER_DEFAULT_COLOR = Color.WHITE
         private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
     }
@@ -78,6 +80,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var mPreviewUri: Uri? = null
     private var mIsHardwareShutterHandled = false
     private var mLastHandledOrientation = 0
+    private var mLastPhotoOrientationDegrees = 0
+    private var mLevelStableSinceMillis = 0L
+    private var mLastStablePitch = 0f
+    private var mLastStableRoll = 0f
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
     private var mActiveBarcodeDialogText: String? = null
@@ -370,10 +376,11 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
         mLevelSensorManager = LevelSensorManager(
             this,
-            displayRotation = { binding.previewView.display?.rotation ?: Surface.ROTATION_0 },
+            photoOrientationDegrees = { mLastPhotoOrientationDegrees },
             onOrientationChanged = { pitch, roll ->
                 mLevelIndicatorView?.onOrientationChanged(pitch, roll)
                 updateShutterLevelTint()
+                handleLevelAutoCapture(pitch, roll)
             },
         )
         mLevelIndicatorView = binding.levelIndicator
@@ -686,6 +693,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
                     animateViews(degrees)
                     mLastHandledOrientation = currOrient
+                    mLastPhotoOrientationDegrees = degrees
                 }
             }
         }
@@ -997,6 +1005,38 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                 )
             }
             constraintSet.applyTo(viewHolder)
+        }
+    }
+
+    private fun handleLevelAutoCapture(pitch: Float, roll: Float) {
+        val indicator = mLevelIndicatorView
+        if (!config.levelAutoCapture || !config.levelIndicator || !isInPhotoMode()
+            || indicator == null || !indicator.isVisible || !indicator.isRollLevel()
+            || countDownTimer != null
+        ) {
+            mLevelStableSinceMillis = 0L
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val isSteady = abs(pitch - mLastStablePitch) <= SHAKE_TOLERANCE_DEGREES
+            && abs(roll - mLastStableRoll) <= SHAKE_TOLERANCE_DEGREES
+        mLastStablePitch = pitch
+        mLastStableRoll = roll
+        if (!isSteady) {
+            if (mLevelStableSinceMillis != -1L) {
+                mLevelStableSinceMillis = now
+            }
+            return
+        }
+
+        when {
+            mLevelStableSinceMillis == -1L -> return
+            mLevelStableSinceMillis == 0L -> mLevelStableSinceMillis = now
+            now - mLevelStableSinceMillis >= config.levelAutoCaptureDecisecs * 100L -> {
+                mLevelStableSinceMillis = -1L
+                shutterPressed()
+            }
         }
     }
 
