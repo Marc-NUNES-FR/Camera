@@ -106,7 +106,7 @@ class LevelIndicatorView @JvmOverloads constructor(
         return min(flatError, uprightError)
     }
 
-    private fun isLevel(): Boolean {
+    fun isLevel(): Boolean {
         return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES && pitchErrorDegrees() <= LEVEL_TOLERANCE_DEGREES
     }
 

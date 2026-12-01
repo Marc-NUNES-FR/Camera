@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
@@ -57,6 +58,8 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
+        private val SHUTTER_DEFAULT_COLOR = Color.WHITE
+        private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
     }
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -68,6 +71,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private lateinit var mFocusCircleView: FocusCircleView
     private var mLevelIndicatorView: LevelIndicatorView? = null
     private var mLevelSensorManager: LevelSensorManager? = null
+    private var mIsShutterTintedGreen = false
     private lateinit var mediaSoundHelper: MediaSoundHelper
     private var mPreview: MyPreview? = null
     private var mediaSizeToggleGroup: MaterialButtonToggleGroup? = null
@@ -369,6 +373,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             displayRotation = { binding.previewView.display?.rotation ?: Surface.ROTATION_0 },
             onOrientationChanged = { pitch, roll ->
                 mLevelIndicatorView?.onOrientationChanged(pitch, roll)
+                updateShutterLevelTint()
             },
         )
         mLevelIndicatorView = binding.levelIndicator
@@ -574,6 +579,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.toggleTimer.beVisible()
             layoutTop.toggleTimer.fadeIn()
         }
+        updateShutterLevelTint()
         closeOptions()
         setupPreviewImage(true)
         selectPhotoTab()
@@ -585,6 +591,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.toggleTimer.fadeOut()
             layoutTop.toggleTimer.beGone()
         }
+        resetShutterLevelTint()
         closeOptions()
         setupPreviewImage(false)
         selectVideoTab()
@@ -995,6 +1002,29 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
     }
 
+    private fun updateShutterLevelTint() {
+        runOnUiThread {
+            if (isDestroyed || isFinishing) {
+                return@runOnUiThread
+            }
+            val indicator = mLevelIndicatorView?.takeIf { it.isVisible }
+            val isLevel = indicator?.isLevel() == true && isInPhotoMode()
+            if (mIsShutterTintedGreen == isLevel) {
+                return@runOnUiThread
+            }
+            mIsShutterTintedGreen = isLevel
+            binding.shutter.setColorFilter(if (isLevel) SHUTTER_LEVEL_GREEN_COLOR else SHUTTER_DEFAULT_COLOR)
+        }
+    }
+
+    private fun resetShutterLevelTint() {
+        if (!mIsShutterTintedGreen) {
+            return
+        }
+        mIsShutterTintedGreen = false
+        binding.shutter.setColorFilter(SHUTTER_DEFAULT_COLOR)
+    }
+
     private fun updateLevelIndicatorState() = binding.apply {
         val isEnabled = config.levelIndicator
         levelIndicator.beVisibleIf(isEnabled)
@@ -1002,6 +1032,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mLevelSensorManager?.start()
         } else {
             mLevelSensorManager?.stop()
+            resetShutterLevelTint()
         }
     }
 
