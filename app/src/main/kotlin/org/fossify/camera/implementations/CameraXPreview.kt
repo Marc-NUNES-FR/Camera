@@ -440,7 +440,7 @@ class CameraXPreview(
 
             override fun onFling(
                 event1: MotionEvent?,
-                event2: MotionEvent?,
+                event2: MotionEvent,
                 velocityX: Float,
                 velocityY: Float
             ): Boolean {
