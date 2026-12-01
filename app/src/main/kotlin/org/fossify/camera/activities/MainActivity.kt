@@ -579,14 +579,34 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     private fun onSwipeLeft() {
         if (!isThirdPartyIntent() && binding.cameraModeHolder.isVisible()) {
-            selectPhotoTab(triggerListener = true)
+            cycleMode(step = 1)
         }
     }
 
     private fun onSwipeRight() {
         if (!isThirdPartyIntent() && binding.cameraModeHolder.isVisible()) {
-            selectVideoTab(triggerListener = true)
+            cycleMode(step = -1)
         }
+    }
+
+    private fun cycleMode(step: Int) {
+        val positions = getVisibleModePositions()
+        val currentIndex = positions
+            .indexOf(binding.cameraModeTab.selectedTabPosition)
+            .takeIf { it != -1 } ?: return
+
+        val nextPosition = positions[(currentIndex + step + positions.size) % positions.size]
+        when (nextPosition) {
+            VIDEO_MODE_INDEX -> selectVideoTab(triggerListener = true)
+            PHOTO_MODE_INDEX -> selectPhotoTab(triggerListener = true)
+            SCAN_MODE_INDEX -> selectScanTab(triggerListener = true)
+        }
+    }
+
+    private fun getVisibleModePositions(): List<Int> = if (config.barcodeScanner) {
+        listOf(VIDEO_MODE_INDEX, PHOTO_MODE_INDEX, SCAN_MODE_INDEX)
+    } else {
+        listOf(VIDEO_MODE_INDEX, PHOTO_MODE_INDEX)
     }
 
     private fun selectFlashMode(flashMode: Int) {
@@ -908,6 +928,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     override fun onFocusCamera(xPos: Float, yPos: Float) {
         mFocusCircleView.drawFocusCircle(xPos, yPos)
+    }
+
+    override fun onPreviewSwipeLeft() {
+        onSwipeLeft()
+    }
+
+    override fun onPreviewSwipeRight() {
+        onSwipeRight()
     }
 
     override fun onTouchPreview() {

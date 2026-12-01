@@ -37,6 +37,8 @@ interface CameraXPreviewListener {
     fun showFlashOptions(photoCapture: Boolean)
     fun adjustPreviewView(requiresCentering: Boolean)
     fun onBarcodeDetected(barcode: ScannedBarcode) {}
+    fun onPreviewSwipeLeft() {}
+    fun onPreviewSwipeRight() {}
 
     fun showVideoQualityFpsDialog(
         selectedQuality: VideoQuality,

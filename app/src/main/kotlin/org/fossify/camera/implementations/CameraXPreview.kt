@@ -116,6 +116,8 @@ class CameraXPreview(
         private const val CAMERA_MODE_SWITCH_WAIT_TIME = 500L
         private const val BARCODE_ANALYSIS_WIDTH = 1920
         private const val BARCODE_ANALYSIS_HEIGHT = 1080
+        private const val MIN_SWIPE_VELOCITY = 2000f
+        private const val SWIPE_DIRECTION_RATIO = 2f
     }
 
     private val config = activity.config
@@ -434,6 +436,25 @@ class CameraXPreview(
             override fun onDown(event: MotionEvent): Boolean {
                 listener.onTouchPreview()
                 return super.onDown(event)
+            }
+
+            override fun onFling(
+                event1: MotionEvent?,
+                event2: MotionEvent?,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (abs(velocityX) >= MIN_SWIPE_VELOCITY &&
+                    abs(velocityX) > abs(velocityY) * SWIPE_DIRECTION_RATIO
+                ) {
+                    if (velocityX < 0) {
+                        listener.onPreviewSwipeLeft()
+                    } else {
+                        listener.onPreviewSwipeRight()
+                    }
+                }
+
+                return super.onFling(event1, event2, velocityX, velocityY)
             }
 
             override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
