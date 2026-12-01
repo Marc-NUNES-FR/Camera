@@ -76,4 +76,12 @@ enum class VideoQuality(val width: Int, val height: Int) {
     fun toResolutionOption(): ResolutionOption {
         return ResolutionOption(buttonViewId = getButtonId(), imageDrawableResId = getImageResId())
     }
+
+    val label: String
+        get() = when (this) {
+            UHD -> "4K"
+            FHD -> "1080p"
+            HD -> "720p"
+            SD -> "480p"
+        }
 }

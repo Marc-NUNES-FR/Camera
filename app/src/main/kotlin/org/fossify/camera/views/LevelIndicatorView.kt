@@ -18,84 +18,94 @@ class LevelIndicatorView @JvmOverloads constructor(
     companion object {
         private const val LEVEL_TOLERANCE_DEGREES = 3f
         private const val PITCH_RANGE_DEGREES = 90f
-        private const val MAX_PITCH_OFFSET_RATIO = 0.8f
-        private const val RADIUS_RATIO = 4f
-        private const val CENTER_DOT_RATIO = 0.18f
-        private const val TICK_WIDTH_RATIO = 0.25f
-        private const val STROKE_WIDTH_MEDIUM = 2f
-        private const val STROKE_WIDTH_THICK = 3f
-        private const val TRANSLUCENT_ALPHA = 128
-        private const val OPAQUE_ALPHA = 255
-        private const val DEFAULT_COLOR = Color.WHITE
-        private val LEVEL_COLOR = Color.rgb(76, 217, 100)
+        private const val GRID_DIVISIONS = 3
+        private const val GRID_LINE_WIDTH = 1f
+        private const val BAR_LINE_WIDTH = 2f
+        private const val CROSSHAIR_LINE_WIDTH = 1.5f
+        private const val CROSSHAIR_HALF_LENGTH = 10f
+        private const val BAR_LENGTH_RATIO = 0.23f
+        private const val BAR_REST_OFFSET_RATIO = 1f / (GRID_DIVISIONS * 2)
+        private const val GRID_ALPHA = 64
+        private const val WHITE_COLOR = Color.WHITE
+        private val LEVEL_COLOR = Color.rgb(128, 230, 224)
+        private val TILTED_COLOR = Color.rgb(240, 205, 80)
     }
 
     private var pitchDegrees = 0f
     private var rollDegrees = 0f
 
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val density = resources.displayMetrics.density
+
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = DEFAULT_COLOR
-        alpha = TRANSLUCENT_ALPHA
-        strokeWidth = resources.displayMetrics.density * STROKE_WIDTH_MEDIUM
+        color = WHITE_COLOR
+        alpha = GRID_ALPHA
+        strokeWidth = density * GRID_LINE_WIDTH
     }
 
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = DEFAULT_COLOR
-        strokeWidth = resources.displayMetrics.density * STROKE_WIDTH_THICK
+        strokeWidth = density * BAR_LINE_WIDTH
+    }
+
+    private val crosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = WHITE_COLOR
+        strokeWidth = density * CROSSHAIR_LINE_WIDTH
         strokeCap = Paint.Cap.ROUND
-    }
-
-    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = DEFAULT_COLOR
-        strokeWidth = resources.displayMetrics.density * STROKE_WIDTH_MEDIUM
-        strokeCap = Paint.Cap.ROUND
-    }
-
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = DEFAULT_COLOR
-    }
-
-    private val levelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = LEVEL_COLOR
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        drawGrid(canvas)
+
         val cx = width / 2f
         val cy = height / 2f
-        val radius = min(width, height) / RADIUS_RATIO
 
-        val isLevel = abs(pitchDegrees) <= LEVEL_TOLERANCE_DEGREES &&
-                abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES
-        val currentColor = if (isLevel) LEVEL_COLOR else DEFAULT_COLOR
+        val rollLevel = isRollLevel()
+        drawLevelBar(canvas, cx, cy, rollLevel)
+        drawCrosshair(canvas, cx, cy, isAimAligned())
+    }
 
-        outlinePaint.color = currentColor
-        linePaint.color = currentColor
-        tickPaint.color = currentColor
-        dotPaint.color = currentColor
-        outlinePaint.alpha = if (isLevel) OPAQUE_ALPHA else TRANSLUCENT_ALPHA
+    private fun drawGrid(canvas: Canvas) {
+        val verticalStep = width / GRID_DIVISIONS.toFloat()
+        val horizontalStep = height / GRID_DIVISIONS.toFloat()
+        for (index in 1 until GRID_DIVISIONS) {
+            val x = verticalStep * index
+            val y = horizontalStep * index
+            canvas.drawLine(x, 0f, x, height.toFloat(), gridPaint)
+            canvas.drawLine(0f, y, width.toFloat(), y, gridPaint)
+        }
+    }
 
-        canvas.drawCircle(cx, cy, radius, outlinePaint)
+    private fun drawLevelBar(canvas: Canvas, cx: Float, cy: Float, isLevel: Boolean) {
+        barPaint.color = if (isLevel) LEVEL_COLOR else TILTED_COLOR
+
+        val barY = cy - BAR_REST_OFFSET_RATIO * height
+        val barHalfLength = BAR_LENGTH_RATIO * width / 2f
 
         canvas.save()
-        canvas.rotate(rollDegrees, cx, cy)
-        canvas.drawLine(cx - radius, cy, cx + radius, cy, linePaint)
+        val cellHalfWidth = width / GRID_DIVISIONS / 2f
+        canvas.clipRect(cx - cellHalfWidth, 0f, cx + cellHalfWidth, height.toFloat())
+        canvas.rotate(rollDegrees, cx, barY)
+        canvas.drawLine(cx - barHalfLength, barY, cx + barHalfLength, barY, barPaint)
         canvas.restore()
+    }
 
-        val clampedPitch = pitchDegrees.coerceIn(-PITCH_RANGE_DEGREES, PITCH_RANGE_DEGREES)
-        val pitchOffset = clampedPitch / PITCH_RANGE_DEGREES * radius * MAX_PITCH_OFFSET_RATIO
-        val tickY = cy - pitchOffset
-        val tickHalfWidth = radius * TICK_WIDTH_RATIO
-        canvas.drawLine(cx - tickHalfWidth, tickY, cx + tickHalfWidth, tickY, tickPaint)
+    private fun drawCrosshair(canvas: Canvas, cx: Float, cy: Float, isLevel: Boolean) {
+        crosshairPaint.color = if (isLevel) LEVEL_COLOR else WHITE_COLOR
+        val halfLength = CROSSHAIR_HALF_LENGTH * density
+        canvas.drawLine(cx - halfLength, cy, cx + halfLength, cy, crosshairPaint)
+        canvas.drawLine(cx, cy - halfLength, cx, cy + halfLength, crosshairPaint)
+    }
 
-        if (isLevel) {
-            canvas.drawCircle(cx, cy, radius * CENTER_DOT_RATIO, levelPaint)
-        }
+    fun isRollLevel(): Boolean {
+        return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES
+    }
+
+    fun isAimAligned(): Boolean {
+        val pitch = abs(pitchDegrees)
+        return min(pitch, PITCH_RANGE_DEGREES - pitch) <= LEVEL_TOLERANCE_DEGREES
     }
 
     fun onOrientationChanged(pitch: Float, roll: Float) {

@@ -45,18 +45,18 @@ jobs:
         env:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace assembleFossDebug assembleFossRelease
+        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: camera-debug-apk
-          path: app/build/outputs/apk/foss/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: camera-release-apk
-          path: app/build/outputs/apk/foss/release/*.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error

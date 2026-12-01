@@ -54,7 +54,17 @@
     <string name="shutter">Shutter</string>
     <string name="max_brightness">Max screen brightness in preview</string>
     <string name="settings_level_indicator">Show a level indicator in the preview</string>
+    <string name="settings_level_auto_capture">Take a photo automatically when the level stays green</string>
+    <string name="level_auto_capture_delay">Steady time before capture: %1$.1f s</string>
     <string name="settings_barcode_scanner">Scan QR codes and barcodes</string>
+    <string name="barcode_detected">Code detected</string>
+    <string name="barcode_copy">Copy</string>
+    <string name="barcode_open">Open</string>
+    <string name="video_quality_and_frame_rate">Video quality &amp; frame rate</string>
+    <string name="quality">Quality</string>
+    <string name="frame_rate">Frame rate</string>
+    <string name="scan">Scan</string>
+    <string name="scan_mode_notice">Scan mode: point at a code, its content pops up automatically</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res

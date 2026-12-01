@@ -10,6 +10,9 @@ import java.io.File
 
 class Config(context: Context) : BaseConfig(context) {
     companion object {
+        const val DEFAULT_LEVEL_AUTO_CAPTURE_DELAY = 50
+        const val DEFAULT_VIDEO_FPS = 30
+
         fun newInstance(context: Context) = Config(context)
     }
 
@@ -106,6 +109,18 @@ class Config(context: Context) : BaseConfig(context) {
     var levelIndicator: Boolean
         get() = prefs.getBoolean(LEVEL_INDICATOR, true)
         set(levelIndicator) = prefs.edit().putBoolean(LEVEL_INDICATOR, levelIndicator).apply()
+
+    var levelAutoCapture: Boolean
+        get() = prefs.getBoolean(LEVEL_AUTO_CAPTURE, false)
+        set(levelAutoCapture) = prefs.edit().putBoolean(LEVEL_AUTO_CAPTURE, levelAutoCapture).apply()
+
+    var levelAutoCaptureDecisecs: Int
+        get() = prefs.getInt(LEVEL_AUTO_CAPTURE_DELAY, DEFAULT_LEVEL_AUTO_CAPTURE_DELAY).coerceIn(1, 50)
+        set(decisecs) = prefs.edit().putInt(LEVEL_AUTO_CAPTURE_DELAY, decisecs.coerceIn(1, 50)).apply()
+
+    var videoFps: Int
+        get() = prefs.getInt(VIDEO_FPS, DEFAULT_VIDEO_FPS)
+        set(videoFps) = prefs.edit().putInt(VIDEO_FPS, videoFps).apply()
 
     var barcodeScanner: Boolean
         get() = prefs.getBoolean(BARCODE_SCANNER, true)

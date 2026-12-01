@@ -5,13 +5,21 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.view.Surface
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
 
 class LevelSensorManager(
     context: Context,
-    private val displayRotation: () -> Int,
+    private val photoOrientationDegrees: () -> Int,
     private val onOrientationChanged: (pitch: Float, roll: Float) -> Unit,
 ) {
+    private companion object {
+        private const val GIMBAL_LOCK_COSINE = 0.999f
+        private val RAD_TO_DEG = 180f / PI.toFloat()
+    }
+
     private val sensorManager =
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val rotationVectorSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -19,8 +27,6 @@ class LevelSensorManager(
     private val magneticFieldSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
 
     private val rotationMatrix = FloatArray(9)
-    private val remappedMatrix = FloatArray(9)
-    private val orientationAngles = FloatArray(3)
     private val accelerometerReading = FloatArray(3)
     private val magnetometerReading = FloatArray(3)
     private var hasAccelerometerReading = false
@@ -99,37 +105,37 @@ class LevelSensorManager(
     }
 
     private fun publishOrientation() {
-        val xAxis: Int
-        val yAxis: Int
-        when (displayRotation()) {
-            Surface.ROTATION_90 -> {
-                xAxis = SensorManager.AXIS_Y
-                yAxis = SensorManager.AXIS_MINUS_X
-            }
+        val forwardX = -rotationMatrix[2]
+        val forwardY = -rotationMatrix[5]
+        val forwardZ = -rotationMatrix[8]
 
-            Surface.ROTATION_180 -> {
-                xAxis = SensorManager.AXIS_MINUS_X
-                yAxis = SensorManager.AXIS_MINUS_Z
-            }
+        val pitch = asin(forwardZ.coerceIn(-1f, 1f)) * RAD_TO_DEG
 
-            Surface.ROTATION_270 -> {
-                xAxis = SensorManager.AXIS_MINUS_Y
-                yAxis = SensorManager.AXIS_X
+        val roll = if (abs(forwardZ) > GIMBAL_LOCK_COSINE) {
+            0f
+        } else {
+            val upInPlaneX = -forwardZ * forwardX
+            val upInPlaneY = -forwardZ * forwardY
+            val upInPlaneZ = 1f - forwardZ * forwardZ
+            val expectedRightX = forwardY * upInPlaneZ - forwardZ * upInPlaneY
+            val expectedRightY = forwardZ * upInPlaneX - forwardX * upInPlaneZ
+            val expectedRightZ = forwardX * upInPlaneY - forwardY * upInPlaneX
+            val (axisIndex, axisSign) = when (photoOrientationDegrees()) {
+                90 -> 1 to 1f
+                -90 -> 1 to -1f
+                180 -> 0 to -1f
+                else -> 0 to 1f
             }
-
-            else -> {
-                xAxis = SensorManager.AXIS_X
-                yAxis = SensorManager.AXIS_Z
-            }
+            val rightX = axisSign * rotationMatrix[axisIndex]
+            val rightY = axisSign * rotationMatrix[axisIndex + 3]
+            val rightZ = axisSign * rotationMatrix[axisIndex + 6]
+            val verticalComponent = rightX * upInPlaneX + rightY * upInPlaneY + rightZ * upInPlaneZ
+            val horizontalComponent =
+                rightX * expectedRightX + rightY * expectedRightY + rightZ * expectedRightZ
+            atan2(verticalComponent, horizontalComponent) * RAD_TO_DEG
         }
 
-        if (!SensorManager.remapCoordinateSystem(rotationMatrix, xAxis, yAxis, remappedMatrix)) {
-            return
-        }
-
-        SensorManager.getOrientation(remappedMatrix, orientationAngles)
-        val pitch = Math.toDegrees(orientationAngles[1].toDouble()).toFloat()
-        val roll = Math.toDegrees(orientationAngles[2].toDouble()).toFloat()
-        onOrientationChanged(pitch, roll)
+        val normalizedRoll = ((roll + 90f) % 180f + 180f) % 180f - 90f
+        onOrientationChanged(pitch, normalizedRoll)
     }
 }

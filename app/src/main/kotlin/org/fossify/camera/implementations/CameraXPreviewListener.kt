@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import org.fossify.camera.models.ResolutionOption
 import org.fossify.camera.models.ScannedBarcode
+import org.fossify.camera.models.VideoQuality
 
 interface CameraXPreviewListener {
     fun onInitPhotoMode()
@@ -24,6 +25,7 @@ interface CameraXPreviewListener {
     fun onFocusCamera(xPos: Float, yPos: Float)
     fun onTouchPreview()
     fun displaySelectedResolution(resolutionOption: ResolutionOption)
+    fun displaySelectedVideoQuality(quality: VideoQuality, fps: Int?) {}
     fun showImageSizes(
         selectedResolution: ResolutionOption,
         resolutions: List<ResolutionOption>,
@@ -35,4 +37,14 @@ interface CameraXPreviewListener {
     fun showFlashOptions(photoCapture: Boolean)
     fun adjustPreviewView(requiresCentering: Boolean)
     fun onBarcodeDetected(barcode: ScannedBarcode) {}
+    fun onPreviewSwipeLeft() {}
+    fun onPreviewSwipeRight() {}
+
+    fun showVideoQualityFpsDialog(
+        selectedQuality: VideoQuality,
+        qualities: List<VideoQuality>,
+        selectedFps: Int,
+        supportedFpsByQuality: Map<VideoQuality, Set<Int>>,
+        onApply: (quality: VideoQuality, fps: Int, changed: Boolean) -> Unit,
+    ) {}
 }

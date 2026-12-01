@@ -5,13 +5,16 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.*
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
 import androidx.core.view.*
@@ -23,6 +26,7 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestOptions
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import org.fossify.camera.BuildConfig
 import org.fossify.camera.R
@@ -38,6 +42,7 @@ import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.ResolutionOption
 import org.fossify.camera.models.ScannedBarcode
+import org.fossify.camera.models.VideoQuality
 import org.fossify.camera.models.TimerMode
 import org.fossify.camera.views.FocusCircleView
 import org.fossify.camera.views.LevelIndicatorView
@@ -51,11 +56,17 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val ANIMATION_DURATION = 500L
         private const val PHOTO_MODE_INDEX = 1
         private const val VIDEO_MODE_INDEX = 0
+        private const val SCAN_MODE_INDEX = 2
         private const val MIN_SWIPE_DISTANCE_X = 100
         private const val TIMER_2_SECONDS = 2001
         private const val SWITCH_CAMERA_ROTATION_ANGLE = 180f
-        private const val BARCODE_RESULT_DURATION = 4000L
-        private const val DUPLICATE_BARCODE_INTERVAL = 2000L
+        private const val BARCODE_URL_PREFIX_HTTP = "http://"
+        private const val BARCODE_URL_PREFIX_HTTPS = "https://"
+        private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
+        private const val SHUTTER_DISABLED_ALPHA = 0.3f
+        private const val SHAKE_TOLERANCE_DEGREES = 1f
+        private val SHUTTER_DEFAULT_COLOR = Color.WHITE
+        private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
     }
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -67,21 +78,31 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private lateinit var mFocusCircleView: FocusCircleView
     private var mLevelIndicatorView: LevelIndicatorView? = null
     private var mLevelSensorManager: LevelSensorManager? = null
+    private var mIsShutterTintedGreen = false
     private lateinit var mediaSoundHelper: MediaSoundHelper
     private var mPreview: MyPreview? = null
     private var mediaSizeToggleGroup: MaterialButtonToggleGroup? = null
     private var mPreviewUri: Uri? = null
     private var mIsHardwareShutterHandled = false
     private var mLastHandledOrientation = 0
+    private var mLastPhotoOrientationDegrees = 0
+    private var mLevelStableSinceMillis = 0L
+    private var mLastStablePitch = 0f
+    private var mLastStableRoll = 0f
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
-    private var mLastBarcodeText: String? = null
-    private var mLastBarcodeTime = 0L
-    private var mBarcodeResultHideRunnable: Runnable? = null
+    private var mActiveBarcodeDialogText: String? = null
     private var mAppliedBarcodeScanner: Boolean? = null
+    private var mIsScanModeEnabled = false
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
+            if (tab.position == SCAN_MODE_INDEX) {
+                enterScanMode()
+                return
+            }
+
+            exitScanMode()
             handlePermission(PERMISSION_RECORD_AUDIO) {
                 if (it) {
                     when (tab.position) {
@@ -138,6 +159,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mOrientationEventListener.enable()
             updateLevelIndicatorState()
             handleBarcodeScannerSettingChange()
+            updateScanTabVisibility()
         }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -194,6 +216,38 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
         binding.cameraModeTab.getTabAt(VIDEO_MODE_INDEX)?.select()
         setTabListener()
+    }
+
+    private fun selectScanTab(triggerListener: Boolean = false) {
+        if (!triggerListener) {
+            removeTabListener()
+        }
+        binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.select()
+        setTabListener()
+    }
+
+    private fun enterScanMode() {
+        if (mIsScanModeEnabled) {
+            return
+        }
+
+        mIsScanModeEnabled = true
+        binding.shutter.apply {
+            isEnabled = false
+            alpha = SHUTTER_DISABLED_ALPHA
+        }
+        if (!isInPhotoMode()) {
+            mPreview?.initPhotoMode()
+        }
+        toast(R.string.scan_mode_notice)
+    }
+
+    private fun exitScanMode() {
+        mIsScanModeEnabled = false
+        binding.shutter.apply {
+            isEnabled = true
+            alpha = 1f
+        }
     }
 
     private fun setTabListener() {
@@ -367,19 +421,21 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
         mLevelSensorManager = LevelSensorManager(
             this,
-            displayRotation = { binding.previewView.display?.rotation ?: Surface.ROTATION_0 },
+            photoOrientationDegrees = {
+                when (binding.previewView.display?.rotation) {
+                    Surface.ROTATION_90 -> 90
+                    Surface.ROTATION_180 -> 180
+                    Surface.ROTATION_270 -> -90
+                    else -> mLastPhotoOrientationDegrees
+                }
+            },
             onOrientationChanged = { pitch, roll ->
                 mLevelIndicatorView?.onOrientationChanged(pitch, roll)
+                updateShutterLevelTint()
+                handleLevelAutoCapture(pitch, roll)
             },
         )
         mLevelIndicatorView = binding.levelIndicator
-
-        binding.barcodeResult.setOnClickListener {
-            mLastBarcodeText?.let { text ->
-                copyToClipboard(text)
-            }
-        }
-        updateBarcodeScannerViews()
 
         setupPreviewImage(true)
         initFlashModeTransitionNames()
@@ -523,14 +579,34 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     private fun onSwipeLeft() {
         if (!isThirdPartyIntent() && binding.cameraModeHolder.isVisible()) {
-            selectPhotoTab(triggerListener = true)
+            cycleMode(step = 1)
         }
     }
 
     private fun onSwipeRight() {
         if (!isThirdPartyIntent() && binding.cameraModeHolder.isVisible()) {
-            selectVideoTab(triggerListener = true)
+            cycleMode(step = -1)
         }
+    }
+
+    private fun cycleMode(step: Int) {
+        val positions = getVisibleModePositions()
+        val currentIndex = positions
+            .indexOf(binding.cameraModeTab.selectedTabPosition)
+            .takeIf { it != -1 } ?: return
+
+        val nextPosition = positions[(currentIndex + step + positions.size) % positions.size]
+        when (nextPosition) {
+            VIDEO_MODE_INDEX -> selectVideoTab(triggerListener = true)
+            PHOTO_MODE_INDEX -> selectPhotoTab(triggerListener = true)
+            SCAN_MODE_INDEX -> selectScanTab(triggerListener = true)
+        }
+    }
+
+    private fun getVisibleModePositions(): List<Int> = if (config.barcodeScanner) {
+        listOf(VIDEO_MODE_INDEX, PHOTO_MODE_INDEX, SCAN_MODE_INDEX)
+    } else {
+        listOf(VIDEO_MODE_INDEX, PHOTO_MODE_INDEX)
     }
 
     private fun selectFlashMode(flashMode: Int) {
@@ -548,6 +624,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     private fun shutterPressed() {
+        if (mIsScanModeEnabled) {
+            return
+        }
+
         if (countDownTimer != null) {
             cancelTimer()
         } else if (isInPhotoMode()) {
@@ -580,9 +660,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.toggleTimer.beVisible()
             layoutTop.toggleTimer.fadeIn()
         }
+        updateShutterLevelTint()
         closeOptions()
         setupPreviewImage(true)
-        selectPhotoTab()
+        if (mIsScanModeEnabled) {
+            selectScanTab()
+        } else {
+            selectPhotoTab()
+        }
     }
 
     override fun onInitVideoMode() {
@@ -591,6 +676,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.toggleTimer.fadeOut()
             layoutTop.toggleTimer.beGone()
         }
+        resetShutterLevelTint()
         closeOptions()
         setupPreviewImage(false)
         selectVideoTab()
@@ -687,6 +773,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
                     animateViews(degrees)
                     mLastHandledOrientation = currOrient
+                    mLastPhotoOrientationDegrees = degrees
                 }
             }
         }
@@ -843,6 +930,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         mFocusCircleView.drawFocusCircle(xPos, yPos)
     }
 
+    override fun onPreviewSwipeLeft() {
+        onSwipeLeft()
+    }
+
+    override fun onPreviewSwipeRight() {
+        onSwipeRight()
+    }
+
     override fun onTouchPreview() {
         closeOptions()
     }
@@ -866,9 +961,21 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     override fun displaySelectedResolution(resolutionOption: ResolutionOption) {
-        val imageRes = resolutionOption.imageDrawableResId
-        binding.layoutTop.changeResolution.setShadowIcon(imageRes)
-        binding.layoutTop.changeResolution.transitionName = "${resolutionOption.buttonViewId}"
+        binding.layoutTop.changeResolution.apply {
+            text = null
+            setShadowIcon(resolutionOption.imageDrawableResId)
+            transitionName = "${resolutionOption.buttonViewId}"
+        }
+    }
+
+    override fun displaySelectedVideoQuality(quality: VideoQuality, fps: Int?) {
+        val label = if (fps != null) "${quality.label} · $fps" else quality.label
+        binding.layoutTop.changeResolution.apply {
+            icon = null
+            isAllCaps = false
+            text = label
+            transitionName = "video_quality_$label"
+        }
     }
 
     override fun showImageSizes(
@@ -929,6 +1036,112 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             setOnClickListener {
                 onClick.invoke(id)
             }
+        }
+    }
+
+    override fun showVideoQualityFpsDialog(
+        selectedQuality: VideoQuality,
+        qualities: List<VideoQuality>,
+        selectedFps: Int,
+        supportedFpsByQuality: Map<VideoQuality, Set<Int>>,
+        onApply: (quality: VideoQuality, fps: Int, changed: Boolean) -> Unit,
+    ) {
+        var pendingQuality = selectedQuality
+        var pendingFps = selectedFps
+        val primaryColor = getProperPrimaryColor()
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val spacing = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val qualityButtons = linkedMapOf<VideoQuality, MaterialButton>()
+        val qualityRow = LinearLayout(this)
+        qualities.forEach { quality ->
+            val button = createDialogOptionButton(qualityRow, quality.label)
+            qualityButtons[quality] = button
+            qualityRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.quality), spacing))
+        container.addView(qualityRow)
+
+        val fpsButtons = linkedMapOf<Int, MaterialButton>()
+        val fpsRow = LinearLayout(this)
+        VideoQualityManager.FPS_OPTIONS.forEach { fps ->
+            val button = createDialogOptionButton(fpsRow, "$fps")
+            fpsButtons[fps] = button
+            fpsRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.frame_rate), spacing))
+        container.addView(fpsRow)
+
+        fun refreshStates() {
+            qualityButtons.forEach { (quality, button) ->
+                val isSelected = quality == pendingQuality
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor = ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+
+            val supportedFps = supportedFpsByQuality[pendingQuality].orEmpty()
+            fpsButtons.forEach { (fps, button) ->
+                val isSelected = fps == pendingFps
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor = ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+                button.alpha = if (fps in supportedFps) 1f else UNSUPPORTED_OPTION_ALPHA
+            }
+        }
+
+        qualityButtons.forEach { (quality, button) ->
+            button.setOnClickListener {
+                pendingQuality = quality
+                val supported = supportedFpsByQuality[quality].orEmpty()
+                if (pendingFps !in supported) {
+                    pendingFps = supported.filter { it <= pendingFps }.maxOrNull()
+                        ?: VideoQualityManager.FPS_OPTIONS.last()
+                }
+                refreshStates()
+            }
+        }
+
+        fpsButtons.forEach { (fps, button) ->
+            button.setOnClickListener {
+                pendingFps = fps
+                val isSupported = fps in supportedFpsByQuality[pendingQuality].orEmpty()
+                if (!isSupported) {
+                    pendingQuality = qualities.firstOrNull { fps in supportedFpsByQuality[it].orEmpty() }
+                        ?: pendingQuality
+                }
+                refreshStates()
+            }
+        }
+
+        refreshStates()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.video_quality_and_frame_rate)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val changed = pendingQuality != selectedQuality || pendingFps != selectedFps
+                onApply(pendingQuality, pendingFps, changed)
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .show()
+    }
+
+    private fun createDialogOptionButton(parent: LinearLayout, text: String): MaterialButton {
+        return (layoutInflater.inflate(R.layout.view_dialog_option_button, parent, false) as MaterialButton)
+            .apply {
+                this.text = text
+            }
+    }
+
+    private fun createDialogSectionLabel(text: String, bottomPadding: Int): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, bottomPadding)
         }
     }
 
@@ -1001,6 +1214,61 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
     }
 
+    private fun handleLevelAutoCapture(pitch: Float, roll: Float) {
+        val indicator = mLevelIndicatorView
+        if (!config.levelAutoCapture || !config.levelIndicator || !isInPhotoMode()
+            || indicator == null || !indicator.isVisible || !indicator.isRollLevel()
+            || countDownTimer != null
+        ) {
+            mLevelStableSinceMillis = 0L
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val isSteady = abs(pitch - mLastStablePitch) <= SHAKE_TOLERANCE_DEGREES
+            && abs(roll - mLastStableRoll) <= SHAKE_TOLERANCE_DEGREES
+        mLastStablePitch = pitch
+        mLastStableRoll = roll
+        if (!isSteady) {
+            if (mLevelStableSinceMillis != -1L) {
+                mLevelStableSinceMillis = now
+            }
+            return
+        }
+
+        when {
+            mLevelStableSinceMillis == -1L -> return
+            mLevelStableSinceMillis == 0L -> mLevelStableSinceMillis = now
+            now - mLevelStableSinceMillis >= config.levelAutoCaptureDecisecs * 100L -> {
+                mLevelStableSinceMillis = -1L
+                shutterPressed()
+            }
+        }
+    }
+
+    private fun updateShutterLevelTint() {
+        runOnUiThread {
+            if (isDestroyed || isFinishing) {
+                return@runOnUiThread
+            }
+            val indicator = mLevelIndicatorView?.takeIf { it.isVisible }
+            val isLevel = indicator?.isRollLevel() == true && isInPhotoMode()
+            if (mIsShutterTintedGreen == isLevel) {
+                return@runOnUiThread
+            }
+            mIsShutterTintedGreen = isLevel
+            binding.shutter.setColorFilter(if (isLevel) SHUTTER_LEVEL_GREEN_COLOR else SHUTTER_DEFAULT_COLOR)
+        }
+    }
+
+    private fun resetShutterLevelTint() {
+        if (!mIsShutterTintedGreen) {
+            return
+        }
+        mIsShutterTintedGreen = false
+        binding.shutter.setColorFilter(SHUTTER_DEFAULT_COLOR)
+    }
+
     private fun updateLevelIndicatorState() = binding.apply {
         val isEnabled = config.levelIndicator
         levelIndicator.beVisibleIf(isEnabled)
@@ -1008,11 +1276,16 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             mLevelSensorManager?.start()
         } else {
             mLevelSensorManager?.stop()
+            resetShutterLevelTint()
         }
     }
 
-    private fun updateBarcodeScannerViews() = binding.apply {
-        barcodeReticle.beVisibleIf(config.barcodeScanner)
+    private fun updateScanTabVisibility() {
+        binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.view?.beVisibleIf(config.barcodeScanner)
+        if (!config.barcodeScanner && mIsScanModeEnabled) {
+            mIsScanModeEnabled = false
+            selectPhotoTab()
+        }
     }
 
     private fun handleBarcodeScannerSettingChange() {
@@ -1030,26 +1303,45 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     override fun onBarcodeDetected(barcode: ScannedBarcode) {
-        val now = System.currentTimeMillis()
-        if (barcode.text == mLastBarcodeText &&
-            now - mLastBarcodeTime < DUPLICATE_BARCODE_INTERVAL
-        ) {
+        if (barcode.text.isBlank() || barcode.text == mActiveBarcodeDialogText) {
             return
         }
 
-        mLastBarcodeText = barcode.text
-        mLastBarcodeTime = now
-        showBarcodeResult(barcode)
+        mActiveBarcodeDialogText = barcode.text
+        showBarcodeDialog(barcode)
     }
 
-    private fun showBarcodeResult(barcode: ScannedBarcode) = binding.apply {
-        barcodeResult.text = barcode.text
-        barcodeResult.beVisible()
-        mBarcodeResultHideRunnable?.let(barcodeResult::removeCallbacks)
-        mBarcodeResultHideRunnable = Runnable {
-            barcodeResult.beGone()
+    private fun showBarcodeDialog(barcode: ScannedBarcode) {
+        runOnUiThread {
+            val formatName = barcode.format.name.replace('_', ' ')
+            val isUrl = barcode.text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
+                    barcode.text.startsWith(BARCODE_URL_PREFIX_HTTPS)
+
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.barcode_detected)
+                .setMessage("$formatName\n${barcode.text}")
+                .setCancelable(true)
+                .setOnDismissListener {
+                    mActiveBarcodeDialogText = null
+                }
+                .setPositiveButton(if (isUrl) R.string.barcode_open else R.string.barcode_copy) { _, _ ->
+                    if (isUrl) {
+                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(barcode.text)))
+                    } else {
+                        copyToClipboard(barcode.text)
+                    }
+                }
+
+            if (isUrl) {
+                dialog.setNegativeButton(R.string.barcode_copy) { _, _ ->
+                    copyToClipboard(barcode.text)
+                }
+            } else {
+                dialog.setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            }
+
+            dialog.show()
         }
-        barcodeResult.postDelayed(mBarcodeResultHideRunnable, BARCODE_RESULT_DURATION)
     }
 
     override fun mediaSaved(path: String) {

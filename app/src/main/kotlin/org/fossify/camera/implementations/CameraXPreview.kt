@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.GestureDetector
@@ -61,6 +62,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.window.layout.WindowMetricsCalculator
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import com.bumptech.glide.load.ImageHeaderParser.UNKNOWN_ORIENTATION
 import org.fossify.camera.R
 import org.fossify.camera.extensions.checkLocationPermission
@@ -111,6 +114,10 @@ class CameraXPreview(
         private const val AF_SIZE = 1.0f / 6.0f
         private const val AE_SIZE = AF_SIZE * 1.5f
         private const val CAMERA_MODE_SWITCH_WAIT_TIME = 500L
+        private const val BARCODE_ANALYSIS_WIDTH = 1920
+        private const val BARCODE_ANALYSIS_HEIGHT = 1080
+        private const val MIN_SWIPE_VELOCITY = 2000f
+        private const val SWIPE_DIRECTION_RATIO = 2f
     }
 
     private val config = activity.config
@@ -183,6 +190,11 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
+    private val barcodeExecutor: ExecutorService by lazy {
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "BarcodeAnalyzer").apply { isDaemon = true }
+        }
+    }
 
     init {
         bindToLifeCycle()
@@ -220,7 +232,7 @@ class CameraXPreview(
             }
         } else {
             val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector).also {
-                listener.displaySelectedResolution(it.toResolutionOption())
+                listener.displaySelectedVideoQuality(it, videoQualityManager.getSelectedFps(cameraSelector, it))
             }
             MySize(selectedQuality.width, selectedQuality.height)
         }
@@ -234,7 +246,7 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
-        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis() else null
+        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
         camera = if (isFullSize) {
@@ -271,12 +283,23 @@ class CameraXPreview(
         startCamera()
     }
 
-    private fun buildImageAnalysis(): ImageAnalysis {
+    private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
+        val resolutionSelector = ResolutionSelector.Builder()
+            .setResolutionStrategy(
+                ResolutionStrategy(
+                    Size(BARCODE_ANALYSIS_WIDTH, BARCODE_ANALYSIS_HEIGHT),
+                    FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                )
+            )
+            .build()
+
         return ImageAnalysis.Builder()
+            .setResolutionSelector(resolutionSelector)
+            .setTargetRotation(rotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
             .apply {
-                setAnalyzer(mainExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
+                setAnalyzer(barcodeExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
             }
     }
 
@@ -341,8 +364,9 @@ class CameraXPreview(
     }
 
     private fun buildVideoCapture(): VideoCapture<Recorder> {
+        val quality = videoQualityManager.getUserSelectedQuality(cameraSelector)
         val qualitySelector = QualitySelector.from(
-            videoQualityManager.getUserSelectedQuality(cameraSelector).toCameraXQuality(),
+            quality.toCameraXQuality(),
             FallbackStrategy.higherQualityOrLowerThan(Quality.SD),
         )
 
@@ -350,7 +374,11 @@ class CameraXPreview(
             .setQualitySelector(qualitySelector)
             .build()
 
-        return VideoCapture.withOutput(recorder)
+        val builder = VideoCapture.Builder(recorder)
+        videoQualityManager.getSelectedFps(cameraSelector, quality)?.let { fps ->
+            builder.setTargetFrameRate(Range(fps, fps))
+        }
+        return builder.build()
     }
 
     private fun setupCameraObservers() {
@@ -408,6 +436,25 @@ class CameraXPreview(
             override fun onDown(event: MotionEvent): Boolean {
                 listener.onTouchPreview()
                 return super.onDown(event)
+            }
+
+            override fun onFling(
+                event1: MotionEvent?,
+                event2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (abs(velocityX) >= MIN_SWIPE_VELOCITY &&
+                    abs(velocityX) > abs(velocityY) * SWIPE_DIRECTION_RATIO
+                ) {
+                    if (velocityX < 0) {
+                        listener.onPreviewSwipeLeft()
+                    } else {
+                        listener.onPreviewSwipeRight()
+                    }
+                }
+
+                return super.onFling(event1, event2, velocityX, velocityY)
             }
 
             override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
@@ -482,6 +529,10 @@ class CameraXPreview(
         orientationEventListener.disable()
     }
 
+    override fun onDestroy(owner: LifecycleOwner) {
+        barcodeExecutor.shutdown()
+    }
+
     override fun isInPhotoMode(): Boolean {
         return isPhotoCapture
     }
@@ -493,14 +544,41 @@ class CameraXPreview(
             videoQualityManager.getUserSelectedQuality(cameraSelector).toResolutionOption()
         }
 
-        val resolutions = if (isPhotoCapture) {
-            imageQualityManager.getSupportedResolutions(cameraSelector)
-                .map { it.toResolutionOption() }
+        if (!isPhotoCapture) {
+            showVideoQualityFpsDialog()
         } else {
-            videoQualityManager.getSupportedQualities(cameraSelector)
+            val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
                 .map { it.toResolutionOption() }
+            showPhotoResolutionPicker(selectedResolution, resolutions)
+        }
+    }
+
+    private fun showVideoQualityFpsDialog() {
+        val qualities = videoQualityManager.getSupportedQualities(cameraSelector)
+        val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector)
+        val supportedFpsByQuality = qualities.associateWith { quality ->
+            videoQualityManager.getSupportedFps(cameraSelector, quality)
         }
 
+        listener.showVideoQualityFpsDialog(
+            selectedQuality = selectedQuality,
+            qualities = qualities,
+            selectedFps = config.videoFps,
+            supportedFpsByQuality = supportedFpsByQuality,
+        ) { quality, fps, changed ->
+            if (changed) {
+                mediaSizeStore.storeSize(false, isFrontCameraInUse(), qualities.indexOf(quality))
+                config.videoFps = fps
+                currentRecording?.stop()
+                startCamera()
+            }
+        }
+    }
+
+    private fun showPhotoResolutionPicker(
+        selectedResolution: ResolutionOption,
+        resolutions: List<ResolutionOption>,
+    ) {
         if (resolutions.size > 2) {
             listener.showImageSizes(
                 selectedResolution = selectedResolution,
