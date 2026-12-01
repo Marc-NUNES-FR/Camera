@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.abs
+import kotlin.math.min
 
 class LevelIndicatorView @JvmOverloads constructor(
     context: Context,
@@ -63,7 +64,7 @@ class LevelIndicatorView @JvmOverloads constructor(
 
         val rollLevel = isRollLevel()
         drawLevelBar(canvas, cx, cy, rollLevel)
-        drawCrosshair(canvas, cx, cy, isVertical())
+        drawCrosshair(canvas, cx, cy, isAimAligned())
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -85,8 +86,7 @@ class LevelIndicatorView @JvmOverloads constructor(
 
         canvas.save()
         val cellHalfWidth = width / GRID_DIVISIONS / 2f
-        val cellHalfHeight = height / GRID_DIVISIONS / 2f
-        canvas.clipRect(cx - cellHalfWidth, cy - cellHalfHeight, cx + cellHalfWidth, cy + cellHalfHeight)
+        canvas.clipRect(cx - cellHalfWidth, 0f, cx + cellHalfWidth, height.toFloat())
         canvas.rotate(rollDegrees, cx, barY)
         canvas.drawLine(cx - barHalfLength, barY, cx + barHalfLength, barY, barPaint)
         canvas.restore()
@@ -103,8 +103,9 @@ class LevelIndicatorView @JvmOverloads constructor(
         return abs(rollDegrees) <= LEVEL_TOLERANCE_DEGREES
     }
 
-    fun isVertical(): Boolean {
-        return PITCH_RANGE_DEGREES - abs(pitchDegrees) <= LEVEL_TOLERANCE_DEGREES
+    fun isAimAligned(): Boolean {
+        val pitch = abs(pitchDegrees)
+        return min(pitch, PITCH_RANGE_DEGREES - pitch) <= LEVEL_TOLERANCE_DEGREES
     }
 
     fun onOrientationChanged(pitch: Float, roll: Float) {
