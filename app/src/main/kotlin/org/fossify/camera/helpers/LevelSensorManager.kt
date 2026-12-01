@@ -8,6 +8,7 @@ import android.hardware.SensorManager
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
+import kotlin.math.toDegrees
 
 class LevelSensorManager(
     context: Context,
@@ -106,7 +107,7 @@ class LevelSensorManager(
         val forwardY = -rotationMatrix[5]
         val forwardZ = -rotationMatrix[8]
 
-        val pitch = Math.toDegrees(asin(forwardZ.coerceIn(-1f, 1f)))
+        val pitch = toDegrees(asin(forwardZ.coerceIn(-1f, 1f)))
 
         val roll = if (abs(forwardZ) > GIMBAL_LOCK_COSINE) {
             0f
@@ -123,7 +124,7 @@ class LevelSensorManager(
             val verticalComponent = rightX * upInPlaneX + rightY * upInPlaneY + rightZ * upInPlaneZ
             val horizontalComponent =
                 rightX * expectedRightX + rightY * expectedRightY + rightZ * expectedRightZ
-            Math.toDegrees(atan2(verticalComponent, horizontalComponent))
+            toDegrees(atan2(verticalComponent, horizontalComponent))
         }
 
         onOrientationChanged(pitch, roll)
