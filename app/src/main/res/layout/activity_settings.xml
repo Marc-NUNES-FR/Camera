@@ -169,6 +169,36 @@
                 </RelativeLayout>
 
                 <RelativeLayout
+                    android:id="@+id/settings_level_indicator_holder"
+                    style="@style/SettingsHolderCheckboxStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <org.fossify.commons.views.MyMaterialSwitch
+                        android:id="@+id/settings_level_indicator"
+                        style="@style/SettingsSwitchStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_level_indicator" />
+
+                </RelativeLayout>
+
+                <RelativeLayout
+                    android:id="@+id/settings_barcode_scanner_holder"
+                    style="@style/SettingsHolderCheckboxStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <org.fossify.commons.views.MyMaterialSwitch
+                        android:id="@+id/settings_barcode_scanner"
+                        style="@style/SettingsSwitchStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_barcode_scanner" />
+
+                </RelativeLayout>
+
+                <RelativeLayout
                     android:id="@+id/settings_max_brightness_holder"
                     style="@style/SettingsHolderCheckboxStyle"
                     android:layout_width="match_parent"

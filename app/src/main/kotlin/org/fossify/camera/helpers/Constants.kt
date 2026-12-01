@@ -23,6 +23,8 @@ const val PHOTO_QUALITY = "photo_quality"
 const val CAPTURE_MODE = "capture_mode"
 const val TIMER_MODE = "timer_mode"
 const val MAX_BRIGHTNESS = "max_brightness"
+const val LEVEL_INDICATOR = "level_indicator"
+const val BARCODE_SCANNER = "barcode_scanner"
 
 const val FLASH_OFF = 0
 const val FLASH_ON = 1

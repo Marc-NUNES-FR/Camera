@@ -41,6 +41,8 @@ class SettingsActivity : SimpleActivity() {
         setupSound()
         setupVolumeButtonsAsShutter()
         setupMaxBrightness()
+        setupLevelIndicator()
+        setupBarcodeScanner()
         setupFlipPhotos()
         setupSavePhotoMetadata()
         setupSavePhotoVideoLocation()
@@ -166,6 +168,22 @@ class SettingsActivity : SimpleActivity() {
         settingsMaxBrightnessHolder.setOnClickListener {
             settingsMaxBrightness.toggle()
             config.maxBrightness = settingsMaxBrightness.isChecked
+        }
+    }
+
+    private fun setupLevelIndicator() = binding.apply {
+        settingsLevelIndicator.isChecked = config.levelIndicator
+        settingsLevelIndicatorHolder.setOnClickListener {
+            settingsLevelIndicator.toggle()
+            config.levelIndicator = settingsLevelIndicator.isChecked
+        }
+    }
+
+    private fun setupBarcodeScanner() = binding.apply {
+        settingsBarcodeScanner.isChecked = config.barcodeScanner
+        settingsBarcodeScannerHolder.setOnClickListener {
+            settingsBarcodeScanner.toggle()
+            config.barcodeScanner = settingsBarcodeScanner.isChecked
         }
     }
 

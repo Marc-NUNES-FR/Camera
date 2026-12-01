@@ -53,6 +53,8 @@
     <string name="photo_compression_quality">Photo compression quality</string>
     <string name="shutter">Shutter</string>
     <string name="max_brightness">Max screen brightness in preview</string>
+    <string name="settings_level_indicator">Show a level indicator in the preview</string>
+    <string name="settings_barcode_scanner">Scan QR codes and barcodes</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
