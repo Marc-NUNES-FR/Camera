@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.view.Surface
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -12,6 +13,7 @@ import kotlin.math.atan2
 
 class LevelSensorManager(
     context: Context,
+    private val displayRotation: () -> Int,
     private val onOrientationChanged: (pitch: Float, roll: Float) -> Unit,
 ) {
     private companion object {
@@ -119,9 +121,15 @@ class LevelSensorManager(
             val expectedRightX = forwardY * upInPlaneZ - forwardZ * upInPlaneY
             val expectedRightY = forwardZ * upInPlaneX - forwardX * upInPlaneZ
             val expectedRightZ = forwardX * upInPlaneY - forwardY * upInPlaneX
-            val rightX = rotationMatrix[0]
-            val rightY = rotationMatrix[3]
-            val rightZ = rotationMatrix[6]
+            val (axisIndex, axisSign) = when (displayRotation()) {
+                Surface.ROTATION_90 -> 1 to 1f
+                Surface.ROTATION_180 -> 0 to -1f
+                Surface.ROTATION_270 -> 1 to -1f
+                else -> 0 to 1f
+            }
+            val rightX = axisSign * rotationMatrix[axisIndex]
+            val rightY = axisSign * rotationMatrix[axisIndex + 3]
+            val rightZ = axisSign * rotationMatrix[axisIndex + 6]
             val verticalComponent = rightX * upInPlaneX + rightY * upInPlaneY + rightZ * upInPlaneZ
             val horizontalComponent =
                 rightX * expectedRightX + rightY * expectedRightY + rightZ * expectedRightZ
