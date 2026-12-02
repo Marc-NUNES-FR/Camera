@@ -17,6 +17,8 @@ import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
 import android.view.Surface
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -290,6 +292,7 @@ class CameraXPreview(
         startCamera()
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun getBindingCameraSelector(): CameraSelector {
         val sensorId = if (isPhotoCapture) config.photoSensorId else null
         if (sensorId == null) {
@@ -304,7 +307,7 @@ class CameraXPreview(
 
         return CameraSelector.Builder()
             .addCameraFilter { infos ->
-                val matched = infos.filter { it.cameraId == sensorId }
+                val matched = infos.filter { Camera2CameraInfo.from(it).cameraId == sensorId }
                 if (matched.isNotEmpty()) {
                     matched
                 } else {

@@ -52,7 +52,7 @@ class BarcodeAnalyzer(
     }
 
     private fun decodeWithMlKit(image: ImageProxy): ScannedBarcode? {
-        val mediaImage = image.mediaImage ?: return null
+        val mediaImage = image.image ?: return null
         val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
         val barcodes = Tasks.await(scanner.process(inputImage), MLKIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         return barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
@@ -64,7 +64,7 @@ class BarcodeAnalyzer(
             Barcode.FORMAT_QR_CODE -> BarcodeFormat.QR_CODE
             Barcode.FORMAT_AZTEC -> BarcodeFormat.AZTEC
             Barcode.FORMAT_DATA_MATRIX -> BarcodeFormat.DATA_MATRIX
-            Barcode.FORMAT_PDF417 -> BarcodeFormat.PDF417
+            Barcode.FORMAT_PDF417 -> BarcodeFormat.PDF_417
             Barcode.FORMAT_EAN_13 -> BarcodeFormat.EAN_13
             Barcode.FORMAT_EAN_8 -> BarcodeFormat.EAN_8
             Barcode.FORMAT_UPC_A -> BarcodeFormat.UPC_A
