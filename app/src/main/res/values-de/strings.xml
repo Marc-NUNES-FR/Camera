@@ -46,4 +46,16 @@
     <string name="shutter">Verschluss</string>
     <string name="video">Video</string>
     <string name="max_brightness">Maximale Bildschirmhelligkeit in der Vorschau</string>
+    <string name="settings_level_indicator">Gradanzeige in der Vorschau anzeigen</string>
+    <string name="settings_level_auto_capture">Automatisch ein Foto aufnehmen, wenn die Anzeige stabil bleibt</string>
+    <string name="level_auto_capture_delay">Ruhige Zeit vor der Aufnahme: %1$.1f s</string>
+    <string name="settings_barcode_scanner">QR-Codes und Barcodes scannen</string>
+    <string name="barcode_detected">Code erkannt</string>
+    <string name="barcode_copy">Kopieren</string>
+    <string name="barcode_open">Öffnen</string>
+    <string name="video_quality_and_frame_rate">Videoqualität &amp; Bildrate</string>
+    <string name="quality">Qualität</string>
+    <string name="frame_rate">Bildrate</string>
+    <string name="scan">Scannen</string>
+    <string name="scan_mode_notice">Scanmodus: auf einen Code richten, sein Inhalt erscheint automatisch</string>
 </resources>

@@ -46,4 +46,16 @@
     <string name="video">Video</string>
     <string name="save_photo_video_location">Gem foto- og videoplacering</string>
     <string name="max_brightness">Højeste skærmlysstyrke i forhåndsvisning</string>
+    <string name="settings_level_indicator">Vis en vaterpindeindikator i forhåndsvisningen</string>
+    <string name="settings_level_auto_capture">Tag et billede automatisk, når vaterpindet forbliver stabilt</string>
+    <string name="level_auto_capture_delay">Stabil tid før optagelse: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Scan QR-koder og stregkoder</string>
+    <string name="barcode_detected">Kode registreret</string>
+    <string name="barcode_copy">Kopiér</string>
+    <string name="barcode_open">Åbn</string>
+    <string name="video_quality_and_frame_rate">Videokvalitet og billedfrekvens</string>
+    <string name="quality">Kvalitet</string>
+    <string name="frame_rate">Billedfrekvens</string>
+    <string name="scan">Scan</string>
+    <string name="scan_mode_notice">Scannetilstand: peg på en kode, og dens indhold vises automatisk</string>
 </resources>

@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">사진과 비디오 위치 저장</string>
     <string name="shutter">셔터</string>
     <string name="max_brightness">미리보기 시 화면 밝기 최대화</string>
+    <string name="settings_level_indicator">미리보기에 수평계 표시기 표시</string>
+    <string name="settings_level_auto_capture">수평계가 안정되면 자동으로 사진 촬영</string>
+    <string name="level_auto_capture_delay">촬영 전 안정 시간: %1$.1f초</string>
+    <string name="settings_barcode_scanner">QR 코드 및 바코드 스캔</string>
+    <string name="barcode_detected">코드 감지됨</string>
+    <string name="barcode_copy">복사</string>
+    <string name="barcode_open">열기</string>
+    <string name="video_quality_and_frame_rate">동영상 화질 및 프레임 속도</string>
+    <string name="quality">화질</string>
+    <string name="frame_rate">프레임 속도</string>
+    <string name="scan">스캔</string>
+    <string name="scan_mode_notice">스캔 모드: 코드에 향하면 내용이 자동으로 표시됩니다</string>
 </resources>

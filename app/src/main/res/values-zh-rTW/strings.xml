@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">儲存照片和影片位置</string>
     <string name="toggle_photo_video">切換照片/影片模式</string>
     <string name="max_brightness">預覽時將螢幕亮度調整至最亮</string>
+    <string name="settings_level_indicator">在預覽中顯示水平儀指示器</string>
+    <string name="settings_level_auto_capture">水平儀保持穩定時自動拍照</string>
+    <string name="level_auto_capture_delay">拍攝前的穩定時間：%1$.1f 秒</string>
+    <string name="settings_barcode_scanner">掃描 QR 碼與條碼</string>
+    <string name="barcode_detected">偵測到代碼</string>
+    <string name="barcode_copy">複製</string>
+    <string name="barcode_open">開啟</string>
+    <string name="video_quality_and_frame_rate">影片畫質與影格率</string>
+    <string name="quality">畫質</string>
+    <string name="frame_rate">影格率</string>
+    <string name="scan">掃描</string>
+    <string name="scan_mode_notice">掃描模式：對準一個代碼，其內容會自動顯示</string>
 </resources>

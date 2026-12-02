@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">คุณภาพการบีบอัดภาพถ่าย</string>
     <string name="shutter">ชัตเตอร์</string>
     <string name="max_brightness">ความสว่างหน้าจอสูงสุดในโหมดดูตัวอย่าง</string>
+    <string name="settings_level_indicator">แสดงตัวบอกระดับในหน้าตัวอย่าง</string>
+    <string name="settings_level_auto_capture">ถ่ายรูปอัตโนมัติเมื่อระดับคงที่</string>
+    <string name="level_auto_capture_delay">เวลาที่นิ่งก่อนถ่าย: %1$.1f วินาที</string>
+    <string name="settings_barcode_scanner">สแกนคิวอาร์โค้ดและบาร์โค้ด</string>
+    <string name="barcode_detected">ตรวจพบโค้ด</string>
+    <string name="barcode_copy">คัดลอก</string>
+    <string name="barcode_open">เปิด</string>
+    <string name="video_quality_and_frame_rate">คุณภาพวิดีโอและอัตราเฟรม</string>
+    <string name="quality">คุณภาพ</string>
+    <string name="frame_rate">อัตราเฟรม</string>
+    <string name="scan">สแกน</string>
+    <string name="scan_mode_notice">โหมดสแกน: เล็งไปที่โค้ด เนื้อหาจะปรากฏขึ้นเอง</string>
 </resources>

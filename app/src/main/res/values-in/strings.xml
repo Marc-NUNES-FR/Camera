@@ -45,4 +45,17 @@
     <string name="shutter">Rana</string>
     <string name="save_photo_video_location">Simpan lokasi foto dan video</string>
     <string name="video">Video</string>
+    <string name="max_brightness">Kecerahan layar maksimum di pratinjau</string>
+    <string name="settings_level_indicator">Tampilkan indikator level di pratinjau</string>
+    <string name="settings_level_auto_capture">Ambil foto otomatis saat level tetap stabil</string>
+    <string name="level_auto_capture_delay">Waktu stabil sebelum pengambilan: %1$.1f dtk</string>
+    <string name="settings_barcode_scanner">Pindai kode QR dan barcode</string>
+    <string name="barcode_detected">Kode terdeteksi</string>
+    <string name="barcode_copy">Salin</string>
+    <string name="barcode_open">Buka</string>
+    <string name="video_quality_and_frame_rate">Kualitas video dan frame rate</string>
+    <string name="quality">Kualitas</string>
+    <string name="frame_rate">Frame rate</string>
+    <string name="scan">Pindai</string>
+    <string name="scan_mode_notice">Mode pindai: arahkan ke kode, isinya akan muncul otomatis</string>
 </resources>

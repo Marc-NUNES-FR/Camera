@@ -46,4 +46,16 @@
     <string name="photo_compression_quality">相片壓縮質素</string>
     <string name="shutter">快門</string>
     <string name="max_brightness">預覽時使用最高螢幕亮度</string>
+    <string name="settings_level_indicator">喺預覽入面顯示水平儀指示器</string>
+    <string name="settings_level_auto_capture">水平儀保持穩定嗰陣自動影相</string>
+    <string name="level_auto_capture_delay">影相之前嘅穩定時間：%1$.1f 秒</string>
+    <string name="settings_barcode_scanner">掃描 QR 碼同條碼</string>
+    <string name="barcode_detected">偵測到代碼</string>
+    <string name="barcode_copy">複製</string>
+    <string name="barcode_open">開啟</string>
+    <string name="video_quality_and_frame_rate">影片質素同埋幀率</string>
+    <string name="quality">質素</string>
+    <string name="frame_rate">幀率</string>
+    <string name="scan">掃描</string>
+    <string name="scan_mode_notice">掃描模式：對準一個代碼，內容會自動顯示</string>
 </resources>

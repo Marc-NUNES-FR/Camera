@@ -45,4 +45,17 @@
     <string name="front_camera">फ्रंट कैमरा रिज़ॉल्यूशन</string>
     <string name="photo">तस्वीर</string>
     <string name="shutter">शटर</string>
+    <string name="max_brightness">प्रीव्यू में अधिकतम स्क्रीन चमक</string>
+    <string name="settings_level_indicator">प्रीव्यू में लेवल संकेतक दिखाएँ</string>
+    <string name="settings_level_auto_capture">जब लेवल स्थिर रहे तो अपने आप फ़ोटो लें</string>
+    <string name="level_auto_capture_delay">कैप्चर से पहले स्थिर समय: %1$.1f से</string>
+    <string name="settings_barcode_scanner">QR कोड और बारकोड स्कैन करें</string>
+    <string name="barcode_detected">कोड मिला</string>
+    <string name="barcode_copy">कॉपी करें</string>
+    <string name="barcode_open">खोलें</string>
+    <string name="video_quality_and_frame_rate">वीडियो गुणवत्ता और फ़्रेम दर</string>
+    <string name="quality">गुणवत्ता</string>
+    <string name="frame_rate">फ़्रेम दर</string>
+    <string name="scan">स्कैन</string>
+    <string name="scan_mode_notice">स्कैन मोड: किसी कोड की ओर इशारा करें, उसकी सामग्री अपने आप दिखाई देगी</string>
 </resources>

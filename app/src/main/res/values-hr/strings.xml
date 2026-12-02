@@ -46,4 +46,16 @@
     <string name="save_photo_video_location">Spremi lokaciju fotografije i videa</string>
     <string name="video">Video</string>
     <string name="max_brightness">Maksimalna svjetlost ekrana u pregledu</string>
+    <string name="settings_level_indicator">Prikaži indikator razine u pregledu</string>
+    <string name="settings_level_auto_capture">Automatski slikaj kada razina ostane stabilna</string>
+    <string name="level_auto_capture_delay">Vrijeme stabilnosti prije snimanja: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Skeniraj QR kodove i crtične kodove</string>
+    <string name="barcode_detected">Kod otkriven</string>
+    <string name="barcode_copy">Kopiraj</string>
+    <string name="barcode_open">Otvori</string>
+    <string name="video_quality_and_frame_rate">Kvalitet videa i broj sličica</string>
+    <string name="quality">Kvalitet</string>
+    <string name="frame_rate">Broj sličica</string>
+    <string name="scan">Skeniraj</string>
+    <string name="scan_mode_notice">Način skeniranja: usmjerite na kod, njegov sadržaj prikazat će se automatski</string>
 </resources>

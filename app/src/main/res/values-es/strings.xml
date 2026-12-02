@@ -46,4 +46,16 @@
     <string name="shutter">Obturador</string>
     <string name="video">Vídeo</string>
     <string name="max_brightness">Brillo máximo de la pantalla en la vista previa</string>
+    <string name="settings_level_indicator">Mostrar un indicador de nivel en la vista previa</string>
+    <string name="settings_level_auto_capture">Hacer una foto automáticamente cuando el nivel se mantenga estable</string>
+    <string name="level_auto_capture_delay">Tiempo de estabilidad antes de la captura: %1$.1f s</string>
+    <string name="settings_barcode_scanner">Escanear códigos QR y códigos de barras</string>
+    <string name="barcode_detected">Código detectado</string>
+    <string name="barcode_copy">Copiar</string>
+    <string name="barcode_open">Abrir</string>
+    <string name="video_quality_and_frame_rate">Calidad de vídeo y frecuencia</string>
+    <string name="quality">Calidad</string>
+    <string name="frame_rate">Frecuencia</string>
+    <string name="scan">Escanear</string>
+    <string name="scan_mode_notice">Modo escaneo: apunta a un código y su contenido aparecerá automáticamente</string>
 </resources>
