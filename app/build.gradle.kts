@@ -165,6 +165,7 @@ dependencies {
     implementation(libs.fossify.commons)
     implementation(libs.bundles.androidx.camera)
     implementation(libs.zxing.core)
+    implementation(libs.mlkit.barcode.scanning)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.runtime.ktx)

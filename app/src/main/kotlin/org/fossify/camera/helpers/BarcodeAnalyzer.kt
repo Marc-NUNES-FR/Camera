@@ -2,6 +2,11 @@ package org.fossify.camera.helpers
 
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -13,10 +18,17 @@ import com.google.zxing.Result
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import org.fossify.camera.models.ScannedBarcode
+import java.util.concurrent.TimeUnit
 
 class BarcodeAnalyzer(
     private val onBarcodeDetected: (ScannedBarcode) -> Unit,
 ) : ImageAnalysis.Analyzer {
+
+    private val scanner = BarcodeScanning.getClient(
+        BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+            .build()
+    )
 
     private val reader = MultiFormatReader().apply {
         setHints(
@@ -29,7 +41,7 @@ class BarcodeAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         try {
-            val barcode = decode(image)
+            val barcode = decodeWithMlKit(image) ?: decodeWithZxing(image)
             if (barcode != null) {
                 onBarcodeDetected(barcode)
             }
@@ -39,7 +51,35 @@ class BarcodeAnalyzer(
         }
     }
 
-    private fun decode(image: ImageProxy): ScannedBarcode? {
+    private fun decodeWithMlKit(image: ImageProxy): ScannedBarcode? {
+        val mediaImage = image.mediaImage ?: return null
+        val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
+        val barcodes = Tasks.await(scanner.process(inputImage), MLKIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        return barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
+    }
+
+    private fun Barcode.toScannedBarcode(): ScannedBarcode? {
+        val text = rawValue ?: return null
+        val format = when (format) {
+            Barcode.FORMAT_QR_CODE -> BarcodeFormat.QR_CODE
+            Barcode.FORMAT_AZTEC -> BarcodeFormat.AZTEC
+            Barcode.FORMAT_DATA_MATRIX -> BarcodeFormat.DATA_MATRIX
+            Barcode.FORMAT_PDF417 -> BarcodeFormat.PDF417
+            Barcode.FORMAT_EAN_13 -> BarcodeFormat.EAN_13
+            Barcode.FORMAT_EAN_8 -> BarcodeFormat.EAN_8
+            Barcode.FORMAT_UPC_A -> BarcodeFormat.UPC_A
+            Barcode.FORMAT_UPC_E -> BarcodeFormat.UPC_E
+            Barcode.FORMAT_CODE_128 -> BarcodeFormat.CODE_128
+            Barcode.FORMAT_CODE_93 -> BarcodeFormat.CODE_93
+            Barcode.FORMAT_CODE_39 -> BarcodeFormat.CODE_39
+            Barcode.FORMAT_CODABAR -> BarcodeFormat.CODABAR
+            Barcode.FORMAT_ITF -> BarcodeFormat.ITF
+            else -> return null
+        }
+        return ScannedBarcode(text, format)
+    }
+
+    private fun decodeWithZxing(image: ImageProxy): ScannedBarcode? {
         val plane = image.planes.firstOrNull() ?: return null
         val luminance = buildLuminanceSource(plane, image.width, image.height) ?: return null
         val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
@@ -194,6 +234,7 @@ class BarcodeAnalyzer(
         private const val NEUTRAL_LUMINANCE = 128
         private const val BYTE_MASK = 0xFF
         private const val MIN_STRETCH_RANGE = 1
+        private const val MLKIT_TIMEOUT_SECONDS = 2L
 
         private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
 
