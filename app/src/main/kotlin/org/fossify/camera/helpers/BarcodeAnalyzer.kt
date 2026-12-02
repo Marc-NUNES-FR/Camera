@@ -45,13 +45,21 @@ class BarcodeAnalyzer(
         val upright = rotateToUpright(luminance, image.imageInfo.rotationDegrees)
 
         for (source in listOf(upright) + buildCroppedSources(upright)) {
-            val result = decode(source) { BinaryBitmap(HybridBinarizer(it)) }
-                ?: decode(source) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
-                ?: continue
+            val result = decodeWithVariants(source) ?: continue
 
             return ScannedBarcode(result.text, result.barcodeFormat)
         }
         return null
+    }
+
+    private fun decodeWithVariants(source: LuminanceSource): Result? {
+        val inverted = source.invert()
+        val stretched = ContrastStretchLuminanceSource(source)
+        return decode(source) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(source) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
+            ?: decode(inverted) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(stretched) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(stretched) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
     }
 
     private fun buildCroppedSources(source: LuminanceSource): List<LuminanceSource> {
@@ -136,10 +144,56 @@ class BarcodeAnalyzer(
         }
     }
 
+    private class ContrastStretchLuminanceSource(
+        delegate: LuminanceSource,
+    ) : LuminanceSource(delegate.width, delegate.height) {
+
+        private val stretchedLuminances = stretch(delegate.matrix)
+
+        override fun getRow(y: Int, row: ByteArray?): ByteArray {
+            val target = if (row == null || row.size < width) ByteArray(width) else row
+            System.arraycopy(stretchedLuminances, y * width, target, 0, width)
+            return target
+        }
+
+        override fun getMatrix(): ByteArray = stretchedLuminances.copyOf()
+
+        override fun isCropSupported(): Boolean = false
+
+        override fun isRotateSupported(): Boolean = false
+
+        private fun stretch(matrix: ByteArray): ByteArray {
+            var min = MAX_LUMINANCE
+            var max = 0
+            for (byte in matrix) {
+                val value = byte.toInt() and BYTE_MASK
+                if (value < min) min = value
+                if (value > max) max = value
+            }
+
+            val range = max - min
+            if (range >= MAX_LUMINANCE) {
+                return matrix
+            }
+            if (range <= MIN_STRETCH_RANGE) {
+                return ByteArray(matrix.size) { NEUTRAL_LUMINANCE.toByte() }
+            }
+
+            return ByteArray(matrix.size) { index ->
+                val value = matrix[index].toInt() and BYTE_MASK
+                (((value - min) * MAX_LUMINANCE) / range).toByte()
+            }
+        }
+    }
+
     companion object {
         private const val FULL_ROTATION_DEGREES = 360
         private const val QUARTER_ROTATION_DEGREES = 90
         private const val MIN_CROP_SIZE = 200
+        private const val MAX_LUMINANCE = 255
+        private const val NEUTRAL_LUMINANCE = 128
+        private const val BYTE_MASK = 0xFF
+        private const val MIN_STRETCH_RANGE = 1
 
         private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
 
