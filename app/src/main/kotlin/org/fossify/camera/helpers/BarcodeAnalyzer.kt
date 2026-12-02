@@ -3,6 +3,7 @@ package org.fossify.camera.helpers
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -24,11 +25,15 @@ class BarcodeAnalyzer(
     private val onBarcodeDetected: (ScannedBarcode) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
-    private val scanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
-            .build()
-    )
+    private val scanner: BarcodeScanner? by lazy {
+        runCatching {
+            BarcodeScanning.getClient(
+                BarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                    .build()
+            )
+        }.getOrNull()
+    }
 
     private val reader = MultiFormatReader().apply {
         setHints(
@@ -52,10 +57,19 @@ class BarcodeAnalyzer(
     }
 
     private fun decodeWithMlKit(image: ImageProxy): ScannedBarcode? {
+        val mlKitScanner = scanner ?: return null
         val mediaImage = image.image ?: return null
         val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
-        val barcodes = Tasks.await(scanner.process(inputImage), MLKIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        return barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
+        return try {
+            val barcodes = Tasks.await(
+                mlKitScanner.process(inputImage),
+                MLKIT_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+            )
+            barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
+        } catch (ignored: Exception) {
+            null
+        }
     }
 
     private fun Barcode.toScannedBarcode(): ScannedBarcode? {
