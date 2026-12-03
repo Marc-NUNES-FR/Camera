@@ -1,8 +1,8 @@
 package org.fossify.camera.helpers
 
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -19,7 +19,6 @@ import com.google.zxing.Result
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import org.fossify.camera.models.ScannedBarcode
-import java.util.concurrent.TimeUnit
 
 class BarcodeAnalyzer(
     private val onBarcodeDetected: (ScannedBarcode) -> Unit,
@@ -35,7 +34,14 @@ class BarcodeAnalyzer(
         }.getOrNull()
     }
 
+    @Volatile
     private var mlKitConsecutiveFailures = 0
+
+    @Volatile
+    private var mlKitDisabled = false
+
+    @Volatile
+    private var mlKitFailureTimestamp = 0L
 
     private val reader = MultiFormatReader().apply {
         setHints(
@@ -47,35 +53,55 @@ class BarcodeAnalyzer(
     }
 
     override fun analyze(image: ImageProxy) {
+        val mlKitScanner = if (mlKitDisabled) null else scanner
+        if (mlKitScanner == null) {
+            analyzeWithZxing(image)
+            return
+        }
+
+        if (System.currentTimeMillis() - mlKitFailureTimestamp < FAILURE_THROTTLE_MILLIS) {
+            image.close()
+            return
+        }
+
+        analyzeWithMlKit(image, mlKitScanner)
+    }
+
+    @OptIn(ExperimentalGetImage::class)
+    private fun analyzeWithMlKit(image: ImageProxy, mlKitScanner: BarcodeScanner) {
+        val mediaImage = image.image
+        if (mediaImage == null) {
+            image.close()
+            return
+        }
+
+        val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
+        mlKitScanner.process(inputImage)
+            .addOnSuccessListener { codes ->
+                mlKitConsecutiveFailures = 0
+                codes.firstNotNullOfOrNull { it.toScannedBarcode() }?.let(onBarcodeDetected)
+            }
+            .addOnFailureListener {
+                mlKitConsecutiveFailures++
+                mlKitFailureTimestamp = System.currentTimeMillis()
+                if (mlKitConsecutiveFailures >= MLKIT_MAX_CONSECUTIVE_FAILURES) {
+                    mlKitDisabled = true
+                }
+            }
+            .addOnCompleteListener {
+                image.close()
+            }
+    }
+
+    private fun analyzeWithZxing(image: ImageProxy) {
         try {
-            val barcode = decodeWithMlKit(image) ?: decodeWithZxing(image)
+            val barcode = decodeWithZxing(image)
             if (barcode != null) {
                 onBarcodeDetected(barcode)
             }
         } catch (ignored: Exception) {
         } finally {
             image.close()
-        }
-    }
-
-    private fun decodeWithMlKit(image: ImageProxy): ScannedBarcode? {
-        if (mlKitConsecutiveFailures >= MLKIT_MAX_CONSECUTIVE_FAILURES) {
-            return null
-        }
-        val mlKitScanner = scanner ?: return null
-        val mediaImage = image.image ?: return null
-        val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
-        return try {
-            val barcodes = Tasks.await(
-                mlKitScanner.process(inputImage),
-                MLKIT_TIMEOUT_MILLIS,
-                TimeUnit.MILLISECONDS
-            )
-            mlKitConsecutiveFailures = 0
-            barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
-        } catch (ignored: Exception) {
-            mlKitConsecutiveFailures++
-            null
         }
     }
 
@@ -255,8 +281,8 @@ class BarcodeAnalyzer(
         private const val NEUTRAL_LUMINANCE = 128
         private const val BYTE_MASK = 0xFF
         private const val MIN_STRETCH_RANGE = 1
-        private const val MLKIT_TIMEOUT_MILLIS = 500L
-        private const val MLKIT_MAX_CONSECUTIVE_FAILURES = 3
+        private const val FAILURE_THROTTLE_MILLIS = 1000L
+        private const val MLKIT_MAX_CONSECUTIVE_FAILURES = 5
 
         private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
 
