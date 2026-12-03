@@ -67,6 +67,13 @@
     <string name="barcode_copy">Copier</string>
     <string name="barcode_open">Ouvrir</string>
     <string name="scan_failed">Échec du scan</string>
+    <string name="enhancements">Améliorations</string>
+    <string name="no_enhancements">Aucune amélioration disponible sur cet appareil</string>
+    <string name="enhancement_off">Désactivé</string>
+    <string name="enhancement_hdr">HDR</string>
+    <string name="enhancement_night">Nuit</string>
+    <string name="enhancement_bokeh">Bokeh</string>
+    <string name="enhancement_face_retouch">Retouche des visages</string>
     <string name="scan">Scanner</string>
     <string name="scan_mode_notice">Visez un code pour le scanner</string>
 </resources>

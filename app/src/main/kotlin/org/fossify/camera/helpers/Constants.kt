@@ -31,6 +31,9 @@ const val VIDEO_FPS = "video_fps"
 const val PHOTO_SENSOR_ID = "photo_sensor_id"
 const val CUSTOM_PHOTO_WIDTH = "custom_photo_width"
 const val CUSTOM_PHOTO_HEIGHT = "custom_photo_height"
+const val PHOTO_ENHANCEMENT_MODE = "photo_enhancement_mode"
+
+const val ENHANCEMENT_OFF = -1
 
 const val FLASH_OFF = 0
 const val FLASH_ON = 1

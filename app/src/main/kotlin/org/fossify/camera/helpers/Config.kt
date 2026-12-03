@@ -138,4 +138,8 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(BARCODE_SCANNER, true)
         set(barcodeScanner) = prefs.edit().putBoolean(BARCODE_SCANNER, barcodeScanner).apply()
 
+    var photoEnhancementMode: Int
+        get() = prefs.getInt(PHOTO_ENHANCEMENT_MODE, ENHANCEMENT_OFF)
+        set(mode) = prefs.edit().putInt(PHOTO_ENHANCEMENT_MODE, mode).apply()
+
 }

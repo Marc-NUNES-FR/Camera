@@ -61,6 +61,13 @@
     <string name="barcode_copy">Copy</string>
     <string name="barcode_open">Open</string>
     <string name="scan_failed">Scan failed</string>
+    <string name="enhancements">Enhancements</string>
+    <string name="no_enhancements">No enhancement available on this device</string>
+    <string name="enhancement_off">Off</string>
+    <string name="enhancement_hdr">HDR</string>
+    <string name="enhancement_night">Night</string>
+    <string name="enhancement_bokeh">Bokeh</string>
+    <string name="enhancement_face_retouch">Face retouch</string>
     <string name="video_quality_and_frame_rate">Video quality &amp; frame rate</string>
     <string name="photo_quality">Photo quality &amp; format</string>
     <string name="sensor">Sensor</string>

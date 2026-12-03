@@ -59,4 +59,10 @@ interface CameraXPreviewListener {
         supportedFpsByQuality: Map<VideoQuality, Set<Int>>,
         onApply: (quality: VideoQuality, fps: Int, changed: Boolean) -> Unit,
     ) {}
+
+    fun showEnhancementOptions(
+        modes: List<Pair<Int, String>>,
+        selectedMode: Int,
+        onSelect: (mode: Int) -> Unit,
+    ) {}
 }

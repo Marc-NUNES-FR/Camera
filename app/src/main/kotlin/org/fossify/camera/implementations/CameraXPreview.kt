@@ -20,6 +20,8 @@ import android.view.Surface
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.DisplayOrientedMeteringPointFactory
@@ -36,6 +38,7 @@ import androidx.camera.core.ImageCapture.Metadata
 import androidx.camera.core.ImageCapture.OnImageCapturedCallback
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
@@ -74,6 +77,7 @@ import org.fossify.camera.extensions.toCameraXFlashMode
 import org.fossify.camera.extensions.toCameraXQuality
 import org.fossify.camera.extensions.toLensFacing
 import org.fossify.camera.helpers.BitmapUtils
+import org.fossify.camera.helpers.ENHANCEMENT_OFF
 import org.fossify.camera.helpers.CameraErrorHandler
 import org.fossify.camera.helpers.FLASH_ALWAYS_ON
 import org.fossify.camera.helpers.FLASH_ON
@@ -188,6 +192,15 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
+    private var extensionsManager: ExtensionsManager? = null
+    private var extensionsManagerFuture: ListenableFuture<ExtensionsManager>? = null
+    private val extensionsManagerCallbacks = mutableListOf<(ExtensionsManager?) -> Unit>()
+    private val enhancementModes = listOf(
+        ExtensionMode.HDR,
+        ExtensionMode.NIGHT,
+        ExtensionMode.BOKEH,
+        ExtensionMode.FACE_RETOUCH,
+    )
 
     init {
         bindToLifeCycle()
@@ -203,6 +216,7 @@ class CameraXPreview(
             try {
                 val provider = cameraProviderFuture.get()
                 cameraProvider = provider
+                ensureExtensionsManager(provider)
                 imageQualityManager.initSupportedQualities()
                 videoQualityManager.initSupportedQualities(provider)
                 bindCameraUseCases()
@@ -246,7 +260,7 @@ class CameraXPreview(
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
 
         cameraProvider.unbindAll()
-        val bindingCameraSelector = getBindingCameraSelector()
+        val bindingCameraSelector = getEffectiveCameraSelector()
         camera = if (isFullSize) {
             val metrics = windowMetricsCalculator.computeCurrentWindowMetrics(activity).bounds
             val screenWidth = metrics.width()
@@ -277,6 +291,104 @@ class CameraXPreview(
 
     override fun restartCamera() {
         startCamera()
+    }
+
+    override fun showEnhancementOptions() {
+        val provider = cameraProvider
+        if (provider == null) {
+            return
+        }
+
+        val manager = extensionsManager
+        if (manager != null) {
+            presentEnhancementOptions()
+            return
+        }
+
+        ensureExtensionsManager(provider) {
+            presentEnhancementOptions()
+        }
+    }
+
+    private fun ensureExtensionsManager(
+        provider: ProcessCameraProvider,
+        onReady: (ExtensionsManager?) -> Unit = {},
+    ) {
+        val manager = extensionsManager
+        if (manager != null) {
+            onReady(manager)
+            return
+        }
+
+        val future = extensionsManagerFuture
+        if (future != null) {
+            extensionsManagerCallbacks.add(onReady)
+            return
+        }
+
+        val newFuture = ExtensionsManager
+            .getInstanceAsync(activity.applicationContext, provider)
+            .also { extensionsManagerFuture = it }
+        extensionsManagerCallbacks.add(onReady)
+
+        newFuture.addListener({
+            val loadedManager = runCatching { newFuture.get() }.getOrNull()
+            val shouldRebind = extensionsManager == null &&
+                    loadedManager != null &&
+                    config.photoEnhancementMode != ENHANCEMENT_OFF &&
+                    isPhotoCapture
+            extensionsManager = loadedManager
+            if (shouldRebind) {
+                startCamera()
+            }
+            val callbacks = extensionsManagerCallbacks.toList()
+            extensionsManagerCallbacks.clear()
+            callbacks.forEach { it(loadedManager) }
+        }, mainExecutor)
+    }
+
+    private fun presentEnhancementOptions() {
+        val manager = extensionsManager
+        val availableModes = if (manager == null) {
+            emptyList()
+        } else {
+            enhancementModes.filter { mode ->
+                runCatching { manager.isExtensionAvailable(cameraSelector, mode) }.getOrDefault(false)
+            }
+        }
+        val entries = availableModes.map { mode -> mode to getEnhancementLabel(mode) }
+        listener.showEnhancementOptions(entries, config.photoEnhancementMode) { selected ->
+            if (selected != config.photoEnhancementMode) {
+                config.photoEnhancementMode = selected
+                startCamera()
+            }
+        }
+    }
+
+    private fun getEnhancementLabel(mode: Int): String {
+        return when (mode) {
+            ExtensionMode.HDR -> activity.getString(R.string.enhancement_hdr)
+            ExtensionMode.NIGHT -> activity.getString(R.string.enhancement_night)
+            ExtensionMode.BOKEH -> activity.getString(R.string.enhancement_bokeh)
+            ExtensionMode.FACE_RETOUCH -> activity.getString(R.string.enhancement_face_retouch)
+            else -> activity.getString(R.string.enhancement_off)
+        }
+    }
+
+    private fun getEffectiveCameraSelector(): CameraSelector {
+        val mode = config.photoEnhancementMode
+        val manager = extensionsManager
+        if (isPhotoCapture && mode != ENHANCEMENT_OFF && manager != null) {
+            val hasExtension = runCatching {
+                manager.isExtensionAvailable(cameraSelector, mode)
+            }.getOrDefault(false)
+            if (hasExtension) {
+                return runCatching {
+                    manager.getExtensionEnabledCameraSelector(cameraSelector, mode)
+                }.getOrDefault(cameraSelector)
+            }
+        }
+        return getBindingCameraSelector()
     }
 
     @OptIn(ExperimentalCamera2Interop::class)

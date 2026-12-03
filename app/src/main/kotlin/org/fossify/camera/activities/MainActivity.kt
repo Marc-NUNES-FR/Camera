@@ -468,6 +468,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             settings.setShadowIcon(R.drawable.ic_settings_vector)
             settings.setOnClickListener { launchSettings() }
             changeResolution.setOnClickListener { mPreview?.showChangeResolution() }
+            enhancements.setOnClickListener { mPreview?.showEnhancementOptions() }
         }
 
         shutter.setOnClickListener { shutterPressed() }
@@ -760,6 +761,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             toggleCamera,
             layoutTop.toggleTimer,
             layoutTop.toggleFlash,
+            layoutTop.enhancements,
             layoutTop.changeResolution,
             shutter,
             layoutTop.settings,
@@ -812,6 +814,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.changeResolution.isEnabled = enabled
             toggleCamera.isClickable = enabled
             layoutTop.toggleFlash.isClickable = enabled
+            layoutTop.enhancements.isClickable = enabled
         }
     }
 
@@ -1022,6 +1025,31 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             isAllCaps = false
             text = label
             transitionName = "photo_custom_$label"
+        }
+    }
+
+    override fun showEnhancementOptions(
+        modes: List<Pair<Int, String>>,
+        selectedMode: Int,
+        onSelect: (mode: Int) -> Unit,
+    ) {
+        runOnUiThread {
+            if (modes.isEmpty()) {
+                toast(R.string.no_enhancements)
+                return@runOnUiThread
+            }
+
+            val entries = listOf(getString(R.string.enhancement_off) to ENHANCEMENT_OFF) + modes
+            val labels = entries.map { (mode, label) ->
+                if (mode == selectedMode) "✓ $label" else label
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.enhancements)
+                .setItems(labels.toTypedArray()) { _, which ->
+                    onSelect(entries[which].second)
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
         }
     }
 
