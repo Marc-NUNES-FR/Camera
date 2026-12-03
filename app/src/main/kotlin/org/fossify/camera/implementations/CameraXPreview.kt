@@ -115,6 +115,7 @@ class CameraXPreview(
         private const val MIN_SWIPE_VELOCITY = 2000f
         private const val SWIPE_DIRECTION_RATIO = 2f
         private const val NO_FORMAT_INDEX = -1
+        private const val FORMAT_CUSTOM = -1
     }
 
     private val config = activity.config
@@ -571,13 +572,13 @@ class CameraXPreview(
         ) { sensorId, formatIndex, customWidth, customHeight, changed ->
             if (changed) {
                 config.photoSensorId = sensorId
-                if (customWidth > 0 && customHeight > 0) {
+                if (formatIndex == FORMAT_CUSTOM && customWidth > 0 && customHeight > 0) {
                     config.customPhotoWidth = customWidth
                     config.customPhotoHeight = customHeight
                 } else {
                     config.customPhotoWidth = 0
                     config.customPhotoHeight = 0
-                    mediaSizeStore.storeSize(true, isFrontCameraInUse(), formatIndex)
+                    mediaSizeStore.storeSize(true, isFrontCameraInUse(), formatIndex.coerceAtLeast(0))
                 }
                 currentRecording?.stop()
                 startCamera()

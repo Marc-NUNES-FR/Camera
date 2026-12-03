@@ -1146,7 +1146,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                                 (pendingCustomWidth != customWidth || pendingCustomHeight != customHeight))
                 onApply(
                     pendingSensorId,
-                    pendingFormatKey.coerceAtLeast(0),
+                    pendingFormatKey,
                     pendingCustomWidth,
                     pendingCustomHeight,
                     changed
