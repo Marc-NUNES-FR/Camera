@@ -102,6 +102,7 @@ android {
             JavaVersion.valueOf(libs.versions.app.build.javaVersion.get())
         sourceCompatibility = currentJavaVersionFromLibs
         targetCompatibility = currentJavaVersionFromLibs
+        isCoreLibraryDesugaringEnabled = true
     }
 
     dependenciesInfo {
@@ -162,6 +163,7 @@ detekt {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.fossify.commons)
     implementation(libs.bundles.androidx.camera)
     implementation(libs.quickie.foss)

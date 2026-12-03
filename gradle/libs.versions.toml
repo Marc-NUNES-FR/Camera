@@ -16,8 +16,10 @@ commons = "7.1.3"
 quickie = "1.19.0"
 
 gradlePlugins-agp = "9.5.1"
+#desugar
+desugaring = "2.1.5"
 #build
-app-build-compileSDKVersion = "36"
+app-build-compileSDKVersion = "37"
 app-build-targetSDK = "36"
 app-build-minimumSDK = "29"
 app-build-javaVersion = "VERSION_17"
@@ -40,6 +42,8 @@ compose-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "det
 fossify-commons = { module = "org.fossify:commons", version.ref = "commons" }
 #Quickie
 quickie-foss = { module = "com.github.T8RIN.QuickieExtended:quickie-foss", version.ref = "quickie" }
+#desugar
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugaring" }
 
 [bundles]
 androidx-camera = [
