@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import org.fossify.camera.models.PhotoSensor
 import org.fossify.camera.models.ResolutionOption
-import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.VideoQuality
 
 interface CameraXPreviewListener {
@@ -38,7 +37,6 @@ interface CameraXPreviewListener {
 
     fun showFlashOptions(photoCapture: Boolean)
     fun adjustPreviewView(requiresCentering: Boolean)
-    fun onBarcodeDetected(barcode: ScannedBarcode) {}
     fun onPreviewSwipeLeft() {}
     fun onPreviewSwipeRight() {}
 

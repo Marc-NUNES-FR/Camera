@@ -33,7 +33,6 @@ import androidx.camera.core.ImageCapture.FLASH_MODE_AUTO
 import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
 import androidx.camera.core.ImageCapture.FLASH_MODE_ON
 import androidx.camera.core.ImageCapture.Metadata
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture.OnImageCapturedCallback
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -65,8 +64,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.window.layout.WindowMetricsCalculator
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import com.bumptech.glide.load.ImageHeaderParser.UNKNOWN_ORIENTATION
 import org.fossify.camera.R
 import org.fossify.camera.extensions.checkLocationPermission
@@ -76,7 +73,6 @@ import org.fossify.camera.extensions.toCameraSelector
 import org.fossify.camera.extensions.toCameraXFlashMode
 import org.fossify.camera.extensions.toCameraXQuality
 import org.fossify.camera.extensions.toLensFacing
-import org.fossify.camera.helpers.BarcodeAnalyzer
 import org.fossify.camera.helpers.BitmapUtils
 import org.fossify.camera.helpers.CameraErrorHandler
 import org.fossify.camera.helpers.FLASH_ALWAYS_ON
@@ -116,8 +112,6 @@ class CameraXPreview(
         private const val AF_SIZE = 1.0f / 6.0f
         private const val AE_SIZE = AF_SIZE * 1.5f
         private const val CAMERA_MODE_SWITCH_WAIT_TIME = 500L
-        private const val BARCODE_ANALYSIS_WIDTH = 1920
-        private const val BARCODE_ANALYSIS_HEIGHT = 1080
         private const val MIN_SWIPE_VELOCITY = 2000f
         private const val SWIPE_DIRECTION_RATIO = 2f
         private const val NO_FORMAT_INDEX = -1
@@ -193,11 +187,6 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
-    private val barcodeExecutor: ExecutorService by lazy {
-        Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "BarcodeAnalyzer").apply { isDaemon = true }
-        }
-    }
 
     init {
         bindToLifeCycle()
@@ -254,7 +243,6 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
-        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
         val bindingCameraSelector = getBindingCameraSelector()
@@ -267,7 +255,6 @@ class CameraXPreview(
             val useCaseGroupBuilder = UseCaseGroup.Builder()
                 .addUseCase(previewUseCase)
                 .addUseCase(captureUseCase)
-            analysisUseCase?.let { useCaseGroupBuilder.addUseCase(it) }
 
             cameraProvider.bindToLifecycle(
                 activity,
@@ -280,7 +267,6 @@ class CameraXPreview(
                 bindingCameraSelector,
                 previewUseCase,
                 captureUseCase,
-                *listOfNotNull(analysisUseCase).toTypedArray(),
             )
         }
         preview = previewUseCase
@@ -315,26 +301,6 @@ class CameraXPreview(
                 }
             }
             .build()
-    }
-
-    private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
-        val resolutionSelector = ResolutionSelector.Builder()
-            .setResolutionStrategy(
-                ResolutionStrategy(
-                    Size(BARCODE_ANALYSIS_WIDTH, BARCODE_ANALYSIS_HEIGHT),
-                    FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
-                )
-            )
-            .build()
-
-        return ImageAnalysis.Builder()
-            .setResolutionSelector(resolutionSelector)
-            .setTargetRotation(rotation)
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .apply {
-                setAnalyzer(barcodeExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
-            }
     }
 
     private fun buildPreview(resolution: Size, rotation: Int): Preview {
@@ -561,10 +527,6 @@ class CameraXPreview(
 
     override fun onStop(owner: LifecycleOwner) {
         orientationEventListener.disable()
-    }
-
-    override fun onDestroy(owner: LifecycleOwner) {
-        barcodeExecutor.shutdown()
     }
 
     override fun isInPhotoMode(): Boolean {

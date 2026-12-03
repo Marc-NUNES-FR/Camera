@@ -30,6 +30,10 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
+import io.github.g00fy2.quickie.QRResult
+import io.github.g00fy2.quickie.ScanCustomCode
+import io.github.g00fy2.quickie.config.BarcodeFormat
+import io.github.g00fy2.quickie.config.ScannerConfig
 import org.fossify.camera.BuildConfig
 import org.fossify.camera.R
 import org.fossify.camera.databinding.ActivityMainBinding
@@ -44,7 +48,6 @@ import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.PhotoSensor
 import org.fossify.camera.models.ResolutionOption
-import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.VideoQuality
 import org.fossify.camera.models.TimerMode
 import org.fossify.camera.views.FocusCircleView
@@ -66,7 +69,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
         private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
-        private const val SHUTTER_DISABLED_ALPHA = 0.3f
         private const val SHAKE_TOLERANCE_DEGREES = 1f
         private const val FORMAT_MAX = -2
         private const val FORMAT_CUSTOM = -1
@@ -98,17 +100,18 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
     private var mActiveBarcodeDialogText: String? = null
-    private var mAppliedBarcodeScanner: Boolean? = null
-    private var mIsScanModeEnabled = false
+
+    private val barcodeScannerLauncher = registerForActivityResult(ScanCustomCode()) { result ->
+        handleBarcodeScanResult(result)
+    }
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
             if (tab.position == SCAN_MODE_INDEX) {
-                enterScanMode()
+                launchBarcodeScanner()
                 return
             }
 
-            exitScanMode()
             handlePermission(PERMISSION_RECORD_AUDIO) {
                 if (it) {
                     when (tab.position) {
@@ -164,7 +167,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             toggleActionButtons(enabled = true)
             mOrientationEventListener.enable()
             updateLevelIndicatorState()
-            handleBarcodeScannerSettingChange()
             updateScanTabVisibility()
         }
 
@@ -230,30 +232,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
         binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.select()
         setTabListener()
-    }
-
-    private fun enterScanMode() {
-        if (mIsScanModeEnabled) {
-            return
-        }
-
-        mIsScanModeEnabled = true
-        binding.shutter.apply {
-            isEnabled = false
-            alpha = SHUTTER_DISABLED_ALPHA
-        }
-        if (!isInPhotoMode()) {
-            mPreview?.initPhotoMode()
-        }
-        toast(R.string.scan_mode_notice)
-    }
-
-    private fun exitScanMode() {
-        mIsScanModeEnabled = false
-        binding.shutter.apply {
-            isEnabled = true
-            alpha = 1f
-        }
     }
 
     private fun setTabListener() {
@@ -630,10 +608,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     private fun shutterPressed() {
-        if (mIsScanModeEnabled) {
-            return
-        }
-
         if (countDownTimer != null) {
             cancelTimer()
         } else if (isInPhotoMode()) {
@@ -669,11 +643,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         updateShutterLevelTint()
         closeOptions()
         setupPreviewImage(true)
-        if (mIsScanModeEnabled) {
-            selectScanTab()
-        } else {
-            selectPhotoTab()
-        }
+        selectPhotoTab()
     }
 
     override fun onInitVideoMode() {
@@ -1473,59 +1443,69 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     private fun updateScanTabVisibility() {
         binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.view?.beVisibleIf(config.barcodeScanner)
-        if (!config.barcodeScanner && mIsScanModeEnabled) {
-            mIsScanModeEnabled = false
+        if (!config.barcodeScanner && binding.cameraModeTab.selectedTabPosition == SCAN_MODE_INDEX) {
             selectPhotoTab()
         }
     }
 
-    private fun handleBarcodeScannerSettingChange() {
-        if (mPreview == null) {
-            return
+    private fun launchBarcodeScanner() {
+        if (isInPhotoMode()) {
+            selectPhotoTab()
+        } else {
+            selectVideoTab()
         }
 
-        val isEnabled = config.barcodeScanner
-        if (mAppliedBarcodeScanner == null) {
-            mAppliedBarcodeScanner = isEnabled
-        } else if (mAppliedBarcodeScanner != isEnabled) {
-            mAppliedBarcodeScanner = isEnabled
-            mPreview?.restartCamera()
+        barcodeScannerLauncher.launch(
+            ScannerConfig.build {
+                setBarcodeFormats(listOf(BarcodeFormat.ALL_FORMATS))
+                setOverlayStringRes(R.string.scan_mode_notice)
+                setHapticSuccessFeedback(true)
+                setShowTorchToggle(true)
+                setShowCloseButton(true)
+                setKeepScreenOn(true)
+            }
+        )
+    }
+
+    private fun handleBarcodeScanResult(result: QRResult) {
+        when (result) {
+            is QRResult.QRSuccess -> {
+                val text = result.content.rawValue
+                if (!text.isNullOrBlank() && text != mActiveBarcodeDialogText) {
+                    mActiveBarcodeDialogText = text
+                    showBarcodeDialog(text)
+                }
+            }
+
+            is QRResult.QRError -> toast(R.string.scan_failed)
+            is QRResult.QRMissingPermission -> toast(org.fossify.commons.R.string.no_camera_permissions)
+            QRResult.QRUserCanceled -> Unit
         }
     }
 
-    override fun onBarcodeDetected(barcode: ScannedBarcode) {
-        if (barcode.text.isBlank() || barcode.text == mActiveBarcodeDialogText) {
-            return
-        }
-
-        mActiveBarcodeDialogText = barcode.text
-        showBarcodeDialog(barcode)
-    }
-
-    private fun showBarcodeDialog(barcode: ScannedBarcode) {
+    private fun showBarcodeDialog(text: String) {
         runOnUiThread {
-            val formatName = barcode.format.name.replace('_', ' ')
-            val isUrl = barcode.text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
-                    barcode.text.startsWith(BARCODE_URL_PREFIX_HTTPS)
+            val isUrl = text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
+                    text.startsWith(BARCODE_URL_PREFIX_HTTPS)
 
             val dialog = MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.barcode_detected)
-                .setMessage("$formatName\n${barcode.text}")
+                .setMessage(text)
                 .setCancelable(true)
                 .setOnDismissListener {
                     mActiveBarcodeDialogText = null
                 }
                 .setPositiveButton(if (isUrl) R.string.barcode_open else R.string.barcode_copy) { _, _ ->
                     if (isUrl) {
-                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(barcode.text)))
+                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(text)))
                     } else {
-                        copyToClipboard(barcode.text)
+                        copyToClipboard(text)
                     }
                 }
 
             if (isUrl) {
                 dialog.setNegativeButton(R.string.barcode_copy) { _, _ ->
-                    copyToClipboard(barcode.text)
+                    copyToClipboard(text)
                 }
             } else {
                 dialog.setNegativeButton(org.fossify.commons.R.string.cancel, null)
