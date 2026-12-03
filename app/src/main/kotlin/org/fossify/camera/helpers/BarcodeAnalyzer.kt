@@ -3,6 +3,7 @@ package org.fossify.camera.helpers
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -19,6 +20,7 @@ import com.google.zxing.Result
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import org.fossify.camera.models.ScannedBarcode
+import java.util.concurrent.TimeUnit
 
 class BarcodeAnalyzer(
     private val onBarcodeDetected: (ScannedBarcode) -> Unit,
@@ -41,7 +43,7 @@ class BarcodeAnalyzer(
     private var mlKitDisabled = false
 
     @Volatile
-    private var mlKitFailureTimestamp = 0L
+    private var useMlKitNext = false
 
     private val reader = MultiFormatReader().apply {
         setHints(
@@ -54,52 +56,55 @@ class BarcodeAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         val mlKitScanner = if (mlKitDisabled) null else scanner
-        if (mlKitScanner == null) {
-            analyzeWithZxing(image)
+        if (mlKitScanner != null && useMlKitNext) {
+            analyzeWithMlKit(image, mlKitScanner)
             return
         }
 
-        if (System.currentTimeMillis() - mlKitFailureTimestamp < FAILURE_THROTTLE_MILLIS) {
-            image.close()
-            return
-        }
-
-        analyzeWithMlKit(image, mlKitScanner)
+        analyzeWithZxing(image)
     }
 
     @OptIn(ExperimentalGetImage::class)
     private fun analyzeWithMlKit(image: ImageProxy, mlKitScanner: BarcodeScanner) {
         val mediaImage = image.image
         if (mediaImage == null) {
+            useMlKitNext = false
             image.close()
             return
         }
 
         val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
-        mlKitScanner.process(inputImage)
-            .addOnSuccessListener { codes ->
-                mlKitConsecutiveFailures = 0
-                codes.firstNotNullOfOrNull { it.toScannedBarcode() }?.let(onBarcodeDetected)
+        val result = try {
+            Tasks.await(mlKitScanner.process(inputImage), MLKIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        } catch (ignored: Exception) {
+            null
+        }
+
+        if (result == null) {
+            mlKitConsecutiveFailures++
+            if (mlKitConsecutiveFailures >= MLKIT_MAX_CONSECUTIVE_FAILURES) {
+                mlKitDisabled = true
             }
-            .addOnFailureListener {
-                mlKitConsecutiveFailures++
-                mlKitFailureTimestamp = System.currentTimeMillis()
-                if (mlKitConsecutiveFailures >= MLKIT_MAX_CONSECUTIVE_FAILURES) {
-                    mlKitDisabled = true
-                }
-            }
-            .addOnCompleteListener {
-                image.close()
-            }
+        } else {
+            mlKitConsecutiveFailures = 0
+            result.firstNotNullOfOrNull { it.toScannedBarcode() }?.let(onBarcodeDetected)
+        }
+
+        useMlKitNext = false
+        image.close()
     }
 
     private fun analyzeWithZxing(image: ImageProxy) {
         try {
             val barcode = decodeWithZxing(image)
             if (barcode != null) {
+                useMlKitNext = false
                 onBarcodeDetected(barcode)
+            } else {
+                useMlKitNext = true
             }
         } catch (ignored: Exception) {
+            useMlKitNext = true
         } finally {
             image.close()
         }
@@ -176,18 +181,11 @@ class BarcodeAnalyzer(
 
         val pixelStride = plane.pixelStride
         if (pixelStride == 1) {
-            val bytes = ByteArray(buffer.remaining())
-            buffer.get(bytes)
-            return PlanarYUVLuminanceSource(
-                bytes,
-                plane.rowStride,
-                height,
-                0,
-                0,
-                width,
-                height,
-                false,
-            )
+            val data = ByteArray(buffer.remaining())
+            buffer.get(data)
+            buffer.rewind()
+            val cleanData = removeRowPadding(data, plane.rowStride, width, height)
+            return PlanarYUVLuminanceSource(cleanData, width, height, 0, 0, width, height, false)
         }
 
         val bytes = ByteArray(width * height)
@@ -202,6 +200,23 @@ class BarcodeAnalyzer(
             }
         }
         return PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
+    }
+
+    private fun removeRowPadding(
+        data: ByteArray,
+        rowStride: Int,
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        if (rowStride == width) {
+            return data
+        }
+
+        val cleanData = ByteArray(width * height)
+        for (row in 0 until height) {
+            System.arraycopy(data, row * rowStride, cleanData, row * width, width)
+        }
+        return cleanData
     }
 
     private fun rotateToUpright(
@@ -281,7 +296,7 @@ class BarcodeAnalyzer(
         private const val NEUTRAL_LUMINANCE = 128
         private const val BYTE_MASK = 0xFF
         private const val MIN_STRETCH_RANGE = 1
-        private const val FAILURE_THROTTLE_MILLIS = 1000L
+        private const val MLKIT_TIMEOUT_MILLIS = 800L
         private const val MLKIT_MAX_CONSECUTIVE_FAILURES = 5
 
         private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
