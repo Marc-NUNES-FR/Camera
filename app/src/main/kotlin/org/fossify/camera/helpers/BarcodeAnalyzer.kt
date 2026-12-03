@@ -35,6 +35,8 @@ class BarcodeAnalyzer(
         }.getOrNull()
     }
 
+    private var mlKitConsecutiveFailures = 0
+
     private val reader = MultiFormatReader().apply {
         setHints(
             mapOf(
@@ -57,17 +59,22 @@ class BarcodeAnalyzer(
     }
 
     private fun decodeWithMlKit(image: ImageProxy): ScannedBarcode? {
+        if (mlKitConsecutiveFailures >= MLKIT_MAX_CONSECUTIVE_FAILURES) {
+            return null
+        }
         val mlKitScanner = scanner ?: return null
         val mediaImage = image.image ?: return null
         val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
         return try {
             val barcodes = Tasks.await(
                 mlKitScanner.process(inputImage),
-                MLKIT_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS
+                MLKIT_TIMEOUT_MILLIS,
+                TimeUnit.MILLISECONDS
             )
+            mlKitConsecutiveFailures = 0
             barcodes.firstNotNullOfOrNull { it.toScannedBarcode() }
         } catch (ignored: Exception) {
+            mlKitConsecutiveFailures++
             null
         }
     }
@@ -107,13 +114,13 @@ class BarcodeAnalyzer(
     }
 
     private fun decodeWithVariants(source: LuminanceSource): Result? {
-        val inverted = source.invert()
-        val stretched = ContrastStretchLuminanceSource(source)
         return decode(source) { BinaryBitmap(HybridBinarizer(it)) }
             ?: decode(source) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
-            ?: decode(inverted) { BinaryBitmap(HybridBinarizer(it)) }
-            ?: decode(stretched) { BinaryBitmap(HybridBinarizer(it)) }
-            ?: decode(stretched) { BinaryBitmap(GlobalHistogramBinarizer(it)) }
+            ?: decode(source.invert()) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(ContrastStretchLuminanceSource(source)) { BinaryBitmap(HybridBinarizer(it)) }
+            ?: decode(ContrastStretchLuminanceSource(source)) {
+                BinaryBitmap(GlobalHistogramBinarizer(it))
+            }
     }
 
     private fun buildCroppedSources(source: LuminanceSource): List<LuminanceSource> {
@@ -248,7 +255,8 @@ class BarcodeAnalyzer(
         private const val NEUTRAL_LUMINANCE = 128
         private const val BYTE_MASK = 0xFF
         private const val MIN_STRETCH_RANGE = 1
-        private const val MLKIT_TIMEOUT_SECONDS = 2L
+        private const val MLKIT_TIMEOUT_MILLIS = 500L
+        private const val MLKIT_MAX_CONSECUTIVE_FAILURES = 3
 
         private val CROP_FRACTIONS = listOf(0.5f, 0.25f)
 
