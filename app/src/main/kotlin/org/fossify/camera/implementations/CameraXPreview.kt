@@ -573,8 +573,13 @@ class CameraXPreview(
             if (changed) {
                 config.photoSensorId = sensorId
                 if (formatIndex == FORMAT_CUSTOM && customWidth > 0 && customHeight > 0) {
-                    config.customPhotoWidth = customWidth
-                    config.customPhotoHeight = customHeight
+                    val effectiveSize = imageQualityManager.clampCustomSize(
+                        customWidth,
+                        customHeight,
+                        imageQualityManager.getMaxResolution(cameraSelector)
+                    )
+                    config.customPhotoWidth = effectiveSize.width
+                    config.customPhotoHeight = effectiveSize.height
                 } else {
                     config.customPhotoWidth = 0
                     config.customPhotoHeight = 0
