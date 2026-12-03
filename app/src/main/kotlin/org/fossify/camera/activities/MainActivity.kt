@@ -1039,14 +1039,14 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                 return@runOnUiThread
             }
 
-            val entries = listOf(getString(R.string.enhancement_off) to ENHANCEMENT_OFF) + modes
+            val entries = listOf(ENHANCEMENT_OFF to getString(R.string.enhancement_off)) + modes
             val labels = entries.map { (mode, label) ->
                 if (mode == selectedMode) "✓ $label" else label
             }
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.enhancements)
                 .setItems(labels.toTypedArray()) { _, which ->
-                    onSelect(entries[which].second)
+                    onSelect(entries[which].first)
                 }
                 .setNegativeButton(org.fossify.commons.R.string.cancel, null)
                 .show()
