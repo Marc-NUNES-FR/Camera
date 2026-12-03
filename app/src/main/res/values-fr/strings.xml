@@ -74,6 +74,7 @@
     <string name="enhancement_night">Nuit</string>
     <string name="enhancement_bokeh">Bokeh</string>
     <string name="enhancement_face_retouch">Retouche des visages</string>
+    <string name="enhancement_night_fusion">Nuit (fusion)</string>
     <string name="scan">Scanner</string>
     <string name="scan_mode_notice">Visez un code pour le scanner</string>
 </resources>

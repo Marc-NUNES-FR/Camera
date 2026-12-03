@@ -68,6 +68,7 @@
     <string name="enhancement_night">Night</string>
     <string name="enhancement_bokeh">Bokeh</string>
     <string name="enhancement_face_retouch">Face retouch</string>
+    <string name="enhancement_night_fusion">Night (fusion)</string>
     <string name="video_quality_and_frame_rate">Video quality &amp; frame rate</string>
     <string name="photo_quality">Photo quality &amp; format</string>
     <string name="sensor">Sensor</string>
