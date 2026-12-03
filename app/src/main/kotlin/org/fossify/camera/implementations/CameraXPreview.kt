@@ -79,8 +79,14 @@ import org.fossify.camera.extensions.toLensFacing
 import org.fossify.camera.helpers.BitmapUtils
 import org.fossify.camera.helpers.ENHANCEMENT_OFF
 import org.fossify.camera.helpers.CameraErrorHandler
+import org.fossify.camera.helpers.ENHANCEMENT_NIGHT_FUSION
 import org.fossify.camera.helpers.FLASH_ALWAYS_ON
 import org.fossify.camera.helpers.FLASH_ON
+import org.fossify.camera.helpers.FusedImageSaver
+import org.fossify.camera.helpers.FUSION_FRAME_COUNT
+import org.fossify.camera.helpers.FUSION_MAX_WORKING_PIXELS
+import org.fossify.camera.helpers.MIN_FUSION_FRAMES
+import org.fossify.camera.helpers.NightFusionProcessor
 import org.fossify.camera.helpers.ImageQualityManager
 import org.fossify.camera.helpers.ImageSaver
 import org.fossify.camera.helpers.ImageUtil
@@ -98,6 +104,7 @@ import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PERMISSION_ACCESS_FINE_LOCATION
 import org.fossify.commons.helpers.ensureBackgroundThread
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 class CameraXPreview(
@@ -195,6 +202,10 @@ class CameraXPreview(
     private var extensionsManager: ExtensionsManager? = null
     private var extensionsManagerFuture: ListenableFuture<ExtensionsManager>? = null
     private val extensionsManagerCallbacks = mutableListOf<(ExtensionsManager?) -> Unit>()
+    private val fusionExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable).apply { isDaemon = true }
+    }
+    private var isFusionCaptureInProgress = false
     private val enhancementModes = listOf(
         ExtensionMode.HDR,
         ExtensionMode.NIGHT,
@@ -336,6 +347,7 @@ class CameraXPreview(
             val shouldRebind = extensionsManager == null &&
                     loadedManager != null &&
                     config.photoEnhancementMode != ENHANCEMENT_OFF &&
+                    config.photoEnhancementMode != ENHANCEMENT_NIGHT_FUSION &&
                     isPhotoCapture
             extensionsManager = loadedManager
             if (shouldRebind) {
@@ -356,7 +368,10 @@ class CameraXPreview(
                 runCatching { manager.isExtensionAvailable(cameraSelector, mode) }.getOrDefault(false)
             }
         }
-        val entries = availableModes.map { mode -> mode to getEnhancementLabel(mode) }
+        val entries = mutableListOf(
+            ENHANCEMENT_NIGHT_FUSION to activity.getString(R.string.enhancement_night_fusion)
+        )
+        entries.addAll(availableModes.map { mode -> mode to getEnhancementLabel(mode) })
         listener.showEnhancementOptions(entries, config.photoEnhancementMode) { selected ->
             if (selected != config.photoEnhancementMode) {
                 config.photoEnhancementMode = selected
@@ -367,6 +382,7 @@ class CameraXPreview(
 
     private fun getEnhancementLabel(mode: Int): String {
         return when (mode) {
+            ENHANCEMENT_NIGHT_FUSION -> activity.getString(R.string.enhancement_night_fusion)
             ExtensionMode.HDR -> activity.getString(R.string.enhancement_hdr)
             ExtensionMode.NIGHT -> activity.getString(R.string.enhancement_night)
             ExtensionMode.BOKEH -> activity.getString(R.string.enhancement_bokeh)
@@ -378,7 +394,11 @@ class CameraXPreview(
     private fun getEffectiveCameraSelector(): CameraSelector {
         val mode = config.photoEnhancementMode
         val manager = extensionsManager
-        if (isPhotoCapture && mode != ENHANCEMENT_OFF && manager != null) {
+        if (isPhotoCapture &&
+            mode != ENHANCEMENT_OFF &&
+            mode != ENHANCEMENT_NIGHT_FUSION &&
+            manager != null
+        ) {
             val hasExtension = runCatching {
                 manager.isExtensionAvailable(cameraSelector, mode)
             }.getOrDefault(false)
@@ -642,6 +662,10 @@ class CameraXPreview(
         orientationEventListener.disable()
     }
 
+    override fun onDestroy(owner: LifecycleOwner) {
+        fusionExecutor.shutdown()
+    }
+
     override fun isInPhotoMode(): Boolean {
         return isPhotoCapture
     }
@@ -786,6 +810,11 @@ class CameraXPreview(
             return
         }
 
+        if (isPhotoCapture && config.photoEnhancementMode == ENHANCEMENT_NIGHT_FUSION) {
+            captureFusionBurst()
+            return
+        }
+
         val imageCapture = imageCapture
 
         val metadata = Metadata().apply {
@@ -843,6 +872,110 @@ class CameraXPreview(
     private fun handleImageCaptureError(exception: ImageCaptureException) {
         listener.onPhotoCaptureEnd()
         cameraErrorHandler.handleImageCaptureError(exception.imageCaptureError)
+    }
+
+    private fun captureFusionBurst() {
+        if (isFusionCaptureInProgress) {
+            return
+        }
+
+        val imageCapture = imageCapture ?: return
+        isFusionCaptureInProgress = true
+        listener.shutterAnimation()
+        playShutterSoundIfEnabled()
+
+        val metadata = Metadata().apply {
+            isReversedHorizontal = isFrontCameraInUse() && config.flipPhotos
+            if (config.savePhotoVideoLocation) {
+                location = simpleLocationManager?.getLocation()
+            }
+        }
+        val mediaOutput = mediaOutputHelper.getImageMediaOutput()
+        val frames = mutableListOf<ByteArray>()
+        captureFusionFrame(imageCapture, frames) {
+            finishFusionCapture(frames, mediaOutput, metadata)
+        }
+    }
+
+    private fun captureFusionFrame(
+        imageCapture: ImageCapture,
+        frames: MutableList<ByteArray>,
+        onFinished: () -> Unit,
+    ) {
+        imageCapture.takePicture(mainExecutor, object : OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                image.use {
+                    frames.add(ImageUtil.jpegImageToJpegByteArray(image))
+                }
+                if (frames.size < FUSION_FRAME_COUNT) {
+                    captureFusionFrame(imageCapture, frames, onFinished)
+                } else {
+                    onFinished()
+                }
+            }
+
+            override fun onError(exception: ImageCaptureException) {
+                onFinished()
+            }
+        })
+    }
+
+    private fun finishFusionCapture(
+        frames: List<ByteArray>,
+        mediaOutput: MediaOutput.ImageCaptureOutput,
+        metadata: Metadata,
+    ) {
+        if (frames.size < MIN_FUSION_FRAMES) {
+            activity.runOnUiThread {
+                endFusionCapture()
+                cameraErrorHandler.handleImageCaptureError(ERROR_CAPTURE_FAILED)
+            }
+            return
+        }
+
+        fusionExecutor.execute {
+            val fusedBitmap = NightFusionProcessor.fuse(frames, FUSION_MAX_WORKING_PIXELS)
+            if (fusedBitmap == null) {
+                activity.runOnUiThread {
+                    endFusionCapture()
+                    cameraErrorHandler.handleImageCaptureError(ERROR_CAPTURE_FAILED)
+                }
+                return@execute
+            }
+
+            if (mediaOutput is MediaOutput.BitmapOutput) {
+                activity.runOnUiThread {
+                    endFusionCapture()
+                    listener.onImageCaptured(fusedBitmap)
+                }
+            } else {
+                FusedImageSaver.save(
+                    contentResolver = contentResolver,
+                    bitmap = fusedBitmap,
+                    mediaOutput = mediaOutput,
+                    metadata = metadata,
+                    jpegQuality = config.photoQuality,
+                    saveExifAttributes = config.savePhotoMetadata,
+                    onImageSaved = { savedUri ->
+                        activity.runOnUiThread {
+                            endFusionCapture()
+                            listener.onMediaSaved(savedUri)
+                        }
+                    },
+                    onError = { exception ->
+                        activity.runOnUiThread {
+                            endFusionCapture()
+                            cameraErrorHandler.handleImageCaptureError(exception.imageCaptureError)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun endFusionCapture() {
+        isFusionCaptureInProgress = false
+        listener.onPhotoCaptureEnd()
     }
 
     override fun initPhotoMode() {
