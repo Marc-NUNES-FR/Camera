@@ -49,6 +49,16 @@
     <string name="settings_level_auto_capture">Prendre une photo automatiquement quand le niveau reste stable</string>
     <string name="level_auto_capture_delay">Temps de stabilité avant la capture : %1$.1f s</string>
     <string name="video_quality_and_frame_rate">Qualité vidéo &amp; fréquence</string>
+    <string name="photo_quality">Qualité photo &amp; format</string>
+    <string name="sensor">Capteur</string>
+    <string name="main_sensor">Principal</string>
+    <string name="max_quality">Max</string>
+    <string name="format">Format</string>
+    <string name="custom_resolution">Personnalisé</string>
+    <string name="photo_width">Largeur</string>
+    <string name="photo_height">Hauteur</string>
+    <string name="full_format">Plein écran</string>
+    <string name="invalid_resolution">Saisis une résolution valide</string>
     <string name="quality">Qualité</string>
     <string name="frame_rate">Fréquence</string>
     <string name="settings_level_indicator">Afficher un indicateur de niveau dans l\'aperçu</string>
@@ -56,6 +66,15 @@
     <string name="barcode_detected">Code détecté</string>
     <string name="barcode_copy">Copier</string>
     <string name="barcode_open">Ouvrir</string>
+    <string name="scan_failed">Échec du scan</string>
+    <string name="enhancements">Améliorations</string>
+    <string name="no_enhancements">Aucune amélioration disponible sur cet appareil</string>
+    <string name="enhancement_off">Désactivé</string>
+    <string name="enhancement_hdr">HDR</string>
+    <string name="enhancement_night">Nuit</string>
+    <string name="enhancement_bokeh">Bokeh</string>
+    <string name="enhancement_face_retouch">Retouche des visages</string>
+    <string name="enhancement_night_fusion">Nuit (fusion)</string>
     <string name="scan">Scanner</string>
-    <string name="scan_mode_notice">Mode scan : visez un code, son contenu s\'affiche automatiquement</string>
+    <string name="scan_mode_notice">Visez un code pour le scanner</string>
 </resources>

@@ -13,6 +13,8 @@ import android.os.CountDownTimer
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.*
+import android.text.InputType
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
@@ -28,6 +30,10 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
+import io.github.g00fy2.quickie.QRResult
+import io.github.g00fy2.quickie.ScanCustomCode
+import io.github.g00fy2.quickie.config.BarcodeFormat
+import io.github.g00fy2.quickie.config.ScannerConfig
 import org.fossify.camera.BuildConfig
 import org.fossify.camera.R
 import org.fossify.camera.databinding.ActivityMainBinding
@@ -40,8 +46,8 @@ import org.fossify.camera.helpers.*
 import org.fossify.camera.implementations.CameraXInitializer
 import org.fossify.camera.implementations.CameraXPreviewListener
 import org.fossify.camera.interfaces.MyPreview
+import org.fossify.camera.models.PhotoSensor
 import org.fossify.camera.models.ResolutionOption
-import org.fossify.camera.models.ScannedBarcode
 import org.fossify.camera.models.VideoQuality
 import org.fossify.camera.models.TimerMode
 import org.fossify.camera.views.FocusCircleView
@@ -63,8 +69,10 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         private const val BARCODE_URL_PREFIX_HTTP = "http://"
         private const val BARCODE_URL_PREFIX_HTTPS = "https://"
         private const val UNSUPPORTED_OPTION_ALPHA = 0.4f
-        private const val SHUTTER_DISABLED_ALPHA = 0.3f
         private const val SHAKE_TOLERANCE_DEGREES = 1f
+        private const val FORMAT_MAX = -2
+        private const val FORMAT_CUSTOM = -1
+        private const val MIN_CUSTOM_DIMENSION = 1
         private val SHUTTER_DEFAULT_COLOR = Color.WHITE
         private val SHUTTER_LEVEL_GREEN_COLOR = Color.rgb(76, 217, 100)
     }
@@ -92,17 +100,18 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     private var countDownTimer: CountDownTimer? = null
     private var mOriginalBrightness: Float? = null
     private var mActiveBarcodeDialogText: String? = null
-    private var mAppliedBarcodeScanner: Boolean? = null
-    private var mIsScanModeEnabled = false
+
+    private val barcodeScannerLauncher = registerForActivityResult(ScanCustomCode()) { result ->
+        handleBarcodeScanResult(result)
+    }
 
     private val tabSelectedListener = object : TabSelectedListener {
         override fun onTabSelected(tab: TabLayout.Tab) {
             if (tab.position == SCAN_MODE_INDEX) {
-                enterScanMode()
+                launchBarcodeScanner()
                 return
             }
 
-            exitScanMode()
             handlePermission(PERMISSION_RECORD_AUDIO) {
                 if (it) {
                     when (tab.position) {
@@ -158,7 +167,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             toggleActionButtons(enabled = true)
             mOrientationEventListener.enable()
             updateLevelIndicatorState()
-            handleBarcodeScannerSettingChange()
             updateScanTabVisibility()
         }
 
@@ -224,30 +232,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         }
         binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.select()
         setTabListener()
-    }
-
-    private fun enterScanMode() {
-        if (mIsScanModeEnabled) {
-            return
-        }
-
-        mIsScanModeEnabled = true
-        binding.shutter.apply {
-            isEnabled = false
-            alpha = SHUTTER_DISABLED_ALPHA
-        }
-        if (!isInPhotoMode()) {
-            mPreview?.initPhotoMode()
-        }
-        toast(R.string.scan_mode_notice)
-    }
-
-    private fun exitScanMode() {
-        mIsScanModeEnabled = false
-        binding.shutter.apply {
-            isEnabled = true
-            alpha = 1f
-        }
     }
 
     private fun setTabListener() {
@@ -484,6 +468,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             settings.setShadowIcon(R.drawable.ic_settings_vector)
             settings.setOnClickListener { launchSettings() }
             changeResolution.setOnClickListener { mPreview?.showChangeResolution() }
+            enhancements.setOnClickListener { mPreview?.showEnhancementOptions() }
         }
 
         shutter.setOnClickListener { shutterPressed() }
@@ -624,10 +609,6 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
     }
 
     private fun shutterPressed() {
-        if (mIsScanModeEnabled) {
-            return
-        }
-
         if (countDownTimer != null) {
             cancelTimer()
         } else if (isInPhotoMode()) {
@@ -663,11 +644,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
         updateShutterLevelTint()
         closeOptions()
         setupPreviewImage(true)
-        if (mIsScanModeEnabled) {
-            selectScanTab()
-        } else {
-            selectPhotoTab()
-        }
+        selectPhotoTab()
     }
 
     override fun onInitVideoMode() {
@@ -784,6 +761,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             toggleCamera,
             layoutTop.toggleTimer,
             layoutTop.toggleFlash,
+            layoutTop.enhancements,
             layoutTop.changeResolution,
             shutter,
             layoutTop.settings,
@@ -836,6 +814,7 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
             layoutTop.changeResolution.isEnabled = enabled
             toggleCamera.isClickable = enabled
             layoutTop.toggleFlash.isClickable = enabled
+            layoutTop.enhancements.isClickable = enabled
         }
     }
 
@@ -1037,6 +1016,216 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
                 onClick.invoke(id)
             }
         }
+    }
+
+    override fun displaySelectedCustomPhotoResolution(width: Int, height: Int) {
+        val label = "$width × $height"
+        binding.layoutTop.changeResolution.apply {
+            icon = null
+            isAllCaps = false
+            text = label
+            transitionName = "photo_custom_$label"
+        }
+    }
+
+    override fun showEnhancementOptions(
+        modes: List<Pair<Int, String>>,
+        selectedMode: Int,
+        onSelect: (mode: Int) -> Unit,
+    ) {
+        runOnUiThread {
+            if (modes.isEmpty()) {
+                toast(R.string.no_enhancements)
+                return@runOnUiThread
+            }
+
+            val entries = listOf(ENHANCEMENT_OFF to getString(R.string.enhancement_off)) + modes
+            val labels = entries.map { (mode, label) ->
+                if (mode == selectedMode) "✓ $label" else label
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.enhancements)
+                .setItems(labels.toTypedArray()) { _, which ->
+                    onSelect(entries[which].first)
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    override fun showPhotoQualityDialog(
+        sensors: List<PhotoSensor>,
+        selectedSensorId: String?,
+        formatLabels: List<String>,
+        maxFormatIndex: Int,
+        selectedFormatIndex: Int,
+        isCustomSelected: Boolean,
+        customWidth: Int,
+        customHeight: Int,
+        onApply: (sensorId: String?, formatIndex: Int, customWidth: Int, customHeight: Int, changed: Boolean) -> Unit,
+    ) {
+        var pendingSensorId = selectedSensorId
+        var pendingFormatIndex = if (isCustomSelected) FORMAT_CUSTOM else selectedFormatIndex
+        var pendingCustomWidth = customWidth
+        var pendingCustomHeight = customHeight
+        val primaryColor = getProperPrimaryColor()
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val spacing = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val sensorButtons = linkedMapOf<String, MaterialButton>()
+        if (sensors.size > 1) {
+            val sensorRow = LinearLayout(this)
+            sensors.forEach { sensor ->
+                val button = createDialogOptionButton(sensorRow, sensor.label)
+                sensorButtons[sensor.cameraId] = button
+                sensorRow.addView(button)
+            }
+            container.addView(createDialogSectionLabel(getString(R.string.sensor), spacing))
+            container.addView(sensorRow)
+        }
+
+        val formatEntries = buildList {
+            if (maxFormatIndex >= 0) {
+                add(getString(R.string.max_quality) to FORMAT_MAX)
+            }
+            formatLabels.forEachIndexed { index, label -> add(label to index) }
+            add(getString(R.string.custom_resolution) to FORMAT_CUSTOM)
+        }
+
+        val formatButtons = linkedMapOf<Int, MaterialButton>()
+        val formatRow = LinearLayout(this)
+        formatEntries.forEach { (label, index) ->
+            val button = createDialogOptionButton(formatRow, label)
+            formatButtons[index] = button
+            formatRow.addView(button)
+        }
+        container.addView(createDialogSectionLabel(getString(R.string.format), spacing))
+        container.addView(formatRow)
+
+        fun refreshStates() {
+            val defaultSensorId = sensors.firstOrNull()?.cameraId
+            sensorButtons.forEach { (cameraId, button) ->
+                val isSelected = cameraId == (pendingSensorId ?: defaultSensorId)
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor =
+                    ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+
+            formatButtons.forEach { (index, button) ->
+                val isSelected = index == pendingFormatIndex
+                button.setTextColor(if (isSelected) primaryColor else Color.WHITE)
+                button.strokeColor =
+                    ColorStateList.valueOf(if (isSelected) primaryColor else Color.WHITE)
+            }
+        }
+
+        sensorButtons.forEach { (cameraId, button) ->
+            button.setOnClickListener {
+                pendingSensorId = cameraId
+                refreshStates()
+            }
+        }
+
+        formatButtons.forEach { (index, button) ->
+            button.setOnClickListener {
+                if (index == FORMAT_CUSTOM) {
+                    val previousFormatIndex = pendingFormatIndex
+                    showCustomResolutionDialog(
+                        width = pendingCustomWidth,
+                        height = pendingCustomHeight,
+                        onConfirm = { width, height ->
+                            pendingFormatIndex = FORMAT_CUSTOM
+                            pendingCustomWidth = width
+                            pendingCustomHeight = height
+                            refreshStates()
+                        },
+                        onCancel = {
+                            pendingFormatIndex = previousFormatIndex
+                            refreshStates()
+                        },
+                    )
+                } else {
+                    pendingFormatIndex = index
+                }
+                refreshStates()
+            }
+        }
+
+        refreshStates()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.photo_quality)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val pendingFormatKey = if (pendingFormatIndex == FORMAT_MAX) {
+                    maxFormatIndex
+                } else {
+                    pendingFormatIndex
+                }
+                val selectedFormatKey = if (isCustomSelected) FORMAT_CUSTOM else selectedFormatIndex
+                val changed = pendingSensorId != selectedSensorId ||
+                        pendingFormatKey != selectedFormatKey ||
+                        (pendingFormatIndex == FORMAT_CUSTOM &&
+                                (pendingCustomWidth != customWidth || pendingCustomHeight != customHeight))
+                onApply(
+                    pendingSensorId,
+                    pendingFormatKey,
+                    pendingCustomWidth,
+                    pendingCustomHeight,
+                    changed
+                )
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showCustomResolutionDialog(
+        width: Int,
+        height: Int,
+        onConfirm: (Int, Int) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        val margin = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.medium_margin)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, 0)
+        }
+
+        val widthInput = EditText(this).apply {
+            hint = getString(R.string.photo_width)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(width.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        val heightInput = EditText(this).apply {
+            hint = getString(R.string.photo_height)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(height.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        container.addView(widthInput)
+        container.addView(heightInput)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.custom_resolution)
+            .setView(container)
+            .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                val parsedWidth = widthInput.text.toString().toIntOrNull()
+                val parsedHeight = heightInput.text.toString().toIntOrNull()
+                if (parsedWidth == null || parsedHeight == null ||
+                    parsedWidth < MIN_CUSTOM_DIMENSION || parsedHeight < MIN_CUSTOM_DIMENSION
+                ) {
+                    toast(R.string.invalid_resolution)
+                    onCancel()
+                } else {
+                    onConfirm(parsedWidth, parsedHeight)
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ -> onCancel() }
+            .show()
     }
 
     override fun showVideoQualityFpsDialog(
@@ -1282,59 +1471,69 @@ class MainActivity : SimpleActivity(), PhotoProcessor.MediaSavedListener, Camera
 
     private fun updateScanTabVisibility() {
         binding.cameraModeTab.getTabAt(SCAN_MODE_INDEX)?.view?.beVisibleIf(config.barcodeScanner)
-        if (!config.barcodeScanner && mIsScanModeEnabled) {
-            mIsScanModeEnabled = false
+        if (!config.barcodeScanner && binding.cameraModeTab.selectedTabPosition == SCAN_MODE_INDEX) {
             selectPhotoTab()
         }
     }
 
-    private fun handleBarcodeScannerSettingChange() {
-        if (mPreview == null) {
-            return
+    private fun launchBarcodeScanner() {
+        if (isInPhotoMode()) {
+            selectPhotoTab()
+        } else {
+            selectVideoTab()
         }
 
-        val isEnabled = config.barcodeScanner
-        if (mAppliedBarcodeScanner == null) {
-            mAppliedBarcodeScanner = isEnabled
-        } else if (mAppliedBarcodeScanner != isEnabled) {
-            mAppliedBarcodeScanner = isEnabled
-            mPreview?.restartCamera()
+        barcodeScannerLauncher.launch(
+            ScannerConfig.build {
+                setBarcodeFormats(listOf(BarcodeFormat.ALL_FORMATS))
+                setOverlayStringRes(R.string.scan_mode_notice)
+                setHapticSuccessFeedback(true)
+                setShowTorchToggle(true)
+                setShowCloseButton(true)
+                setKeepScreenOn(true)
+            }
+        )
+    }
+
+    private fun handleBarcodeScanResult(result: QRResult) {
+        when (result) {
+            is QRResult.QRSuccess -> {
+                val text = result.content.rawValue
+                if (!text.isNullOrBlank() && text != mActiveBarcodeDialogText) {
+                    mActiveBarcodeDialogText = text
+                    showBarcodeDialog(text)
+                }
+            }
+
+            is QRResult.QRError -> toast(R.string.scan_failed)
+            is QRResult.QRMissingPermission -> toast(org.fossify.commons.R.string.no_camera_permissions)
+            QRResult.QRUserCanceled -> Unit
         }
     }
 
-    override fun onBarcodeDetected(barcode: ScannedBarcode) {
-        if (barcode.text.isBlank() || barcode.text == mActiveBarcodeDialogText) {
-            return
-        }
-
-        mActiveBarcodeDialogText = barcode.text
-        showBarcodeDialog(barcode)
-    }
-
-    private fun showBarcodeDialog(barcode: ScannedBarcode) {
+    private fun showBarcodeDialog(text: String) {
         runOnUiThread {
-            val formatName = barcode.format.name.replace('_', ' ')
-            val isUrl = barcode.text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
-                    barcode.text.startsWith(BARCODE_URL_PREFIX_HTTPS)
+            val isUrl = text.startsWith(BARCODE_URL_PREFIX_HTTP) ||
+                    text.startsWith(BARCODE_URL_PREFIX_HTTPS)
 
             val dialog = MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.barcode_detected)
-                .setMessage("$formatName\n${barcode.text}")
+                .setMessage(text)
                 .setCancelable(true)
                 .setOnDismissListener {
                     mActiveBarcodeDialogText = null
                 }
                 .setPositiveButton(if (isUrl) R.string.barcode_open else R.string.barcode_copy) { _, _ ->
                     if (isUrl) {
-                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(barcode.text)))
+                        launchActivityIntent(Intent(Intent.ACTION_VIEW, Uri.parse(text)))
                     } else {
-                        copyToClipboard(barcode.text)
+                        copyToClipboard(text)
                     }
                 }
 
             if (isUrl) {
                 dialog.setNegativeButton(R.string.barcode_copy) { _, _ ->
-                    copyToClipboard(barcode.text)
+                    copyToClipboard(text)
                 }
             } else {
                 dialog.setNegativeButton(org.fossify.commons.R.string.cancel, null)

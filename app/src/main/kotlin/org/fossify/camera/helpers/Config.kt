@@ -122,8 +122,24 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getInt(VIDEO_FPS, DEFAULT_VIDEO_FPS)
         set(videoFps) = prefs.edit().putInt(VIDEO_FPS, videoFps).apply()
 
+    var photoSensorId: String?
+        get() = prefs.getString(PHOTO_SENSOR_ID, null)
+        set(sensorId) = prefs.edit().putString(PHOTO_SENSOR_ID, sensorId).apply()
+
+    var customPhotoWidth: Int
+        get() = prefs.getInt(CUSTOM_PHOTO_WIDTH, 0)
+        set(width) = prefs.edit().putInt(CUSTOM_PHOTO_WIDTH, width).apply()
+
+    var customPhotoHeight: Int
+        get() = prefs.getInt(CUSTOM_PHOTO_HEIGHT, 0)
+        set(height) = prefs.edit().putInt(CUSTOM_PHOTO_HEIGHT, height).apply()
+
     var barcodeScanner: Boolean
         get() = prefs.getBoolean(BARCODE_SCANNER, true)
         set(barcodeScanner) = prefs.edit().putBoolean(BARCODE_SCANNER, barcodeScanner).apply()
+
+    var photoEnhancementMode: Int
+        get() = prefs.getInt(PHOTO_ENHANCEMENT_MODE, ENHANCEMENT_OFF)
+        set(mode) = prefs.edit().putInt(PHOTO_ENHANCEMENT_MODE, mode).apply()
 
 }

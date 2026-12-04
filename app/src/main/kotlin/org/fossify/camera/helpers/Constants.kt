@@ -28,6 +28,17 @@ const val LEVEL_AUTO_CAPTURE = "level_auto_capture"
 const val LEVEL_AUTO_CAPTURE_DELAY = "level_auto_capture_delay"
 const val BARCODE_SCANNER = "barcode_scanner"
 const val VIDEO_FPS = "video_fps"
+const val PHOTO_SENSOR_ID = "photo_sensor_id"
+const val CUSTOM_PHOTO_WIDTH = "custom_photo_width"
+const val CUSTOM_PHOTO_HEIGHT = "custom_photo_height"
+const val PHOTO_ENHANCEMENT_MODE = "photo_enhancement_mode"
+
+const val ENHANCEMENT_OFF = -1
+const val ENHANCEMENT_NIGHT_FUSION = 100
+
+const val FUSION_FRAME_COUNT = 4
+const val MIN_FUSION_FRAMES = 2
+const val FUSION_MAX_WORKING_PIXELS = 6000000
 
 const val FLASH_OFF = 0
 const val FLASH_ON = 1

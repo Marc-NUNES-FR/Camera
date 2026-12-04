@@ -20,5 +20,7 @@ interface MyPreview {
 
     fun showChangeResolution()
 
+    fun showEnhancementOptions()
+
     fun restartCamera()
 }

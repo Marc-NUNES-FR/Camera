@@ -3,6 +3,7 @@ package org.fossify.camera.implementations
 import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.SensorManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
@@ -16,7 +17,11 @@ import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
 import android.view.Surface
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.DisplayOrientedMeteringPointFactory
@@ -30,10 +35,10 @@ import androidx.camera.core.ImageCapture.FLASH_MODE_AUTO
 import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
 import androidx.camera.core.ImageCapture.FLASH_MODE_ON
 import androidx.camera.core.ImageCapture.Metadata
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture.OnImageCapturedCallback
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
@@ -62,8 +67,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.window.layout.WindowMetricsCalculator
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import com.bumptech.glide.load.ImageHeaderParser.UNKNOWN_ORIENTATION
 import org.fossify.camera.R
 import org.fossify.camera.extensions.checkLocationPermission
@@ -73,11 +76,17 @@ import org.fossify.camera.extensions.toCameraSelector
 import org.fossify.camera.extensions.toCameraXFlashMode
 import org.fossify.camera.extensions.toCameraXQuality
 import org.fossify.camera.extensions.toLensFacing
-import org.fossify.camera.helpers.BarcodeAnalyzer
 import org.fossify.camera.helpers.BitmapUtils
+import org.fossify.camera.helpers.ENHANCEMENT_OFF
 import org.fossify.camera.helpers.CameraErrorHandler
+import org.fossify.camera.helpers.ENHANCEMENT_NIGHT_FUSION
 import org.fossify.camera.helpers.FLASH_ALWAYS_ON
 import org.fossify.camera.helpers.FLASH_ON
+import org.fossify.camera.helpers.FusedImageSaver
+import org.fossify.camera.helpers.FUSION_FRAME_COUNT
+import org.fossify.camera.helpers.FUSION_MAX_WORKING_PIXELS
+import org.fossify.camera.helpers.MIN_FUSION_FRAMES
+import org.fossify.camera.helpers.NightFusionProcessor
 import org.fossify.camera.helpers.ImageQualityManager
 import org.fossify.camera.helpers.ImageSaver
 import org.fossify.camera.helpers.ImageUtil
@@ -91,11 +100,11 @@ import org.fossify.camera.interfaces.MyPreview
 import org.fossify.camera.models.CaptureMode
 import org.fossify.camera.models.MediaOutput
 import org.fossify.camera.models.MySize
-import org.fossify.camera.models.ResolutionOption
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PERMISSION_ACCESS_FINE_LOCATION
 import org.fossify.commons.helpers.ensureBackgroundThread
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 class CameraXPreview(
@@ -114,10 +123,10 @@ class CameraXPreview(
         private const val AF_SIZE = 1.0f / 6.0f
         private const val AE_SIZE = AF_SIZE * 1.5f
         private const val CAMERA_MODE_SWITCH_WAIT_TIME = 500L
-        private const val BARCODE_ANALYSIS_WIDTH = 1920
-        private const val BARCODE_ANALYSIS_HEIGHT = 1080
         private const val MIN_SWIPE_VELOCITY = 2000f
         private const val SWIPE_DIRECTION_RATIO = 2f
+        private const val NO_FORMAT_INDEX = -1
+        private const val FORMAT_CUSTOM = -1
     }
 
     private val config = activity.config
@@ -190,11 +199,19 @@ class CameraXPreview(
     private var lastRotation = 0
     private var lastCameraStartTime = 0L
     private var simpleLocationManager: SimpleLocationManager? = null
-    private val barcodeExecutor: ExecutorService by lazy {
-        Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "BarcodeAnalyzer").apply { isDaemon = true }
-        }
+    private var extensionsManager: ExtensionsManager? = null
+    private var extensionsManagerFuture: ListenableFuture<ExtensionsManager>? = null
+    private val extensionsManagerCallbacks = mutableListOf<(ExtensionsManager?) -> Unit>()
+    private val fusionExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable).apply { isDaemon = true }
     }
+    private var isFusionCaptureInProgress = false
+    private val enhancementModes = listOf(
+        ExtensionMode.HDR,
+        ExtensionMode.NIGHT,
+        ExtensionMode.BOKEH,
+        ExtensionMode.FACE_RETOUCH,
+    )
 
     init {
         bindToLifeCycle()
@@ -210,6 +227,7 @@ class CameraXPreview(
             try {
                 val provider = cameraProviderFuture.get()
                 cameraProvider = provider
+                ensureExtensionsManager(provider)
                 imageQualityManager.initSupportedQualities()
                 videoQualityManager.initSupportedQualities(provider)
                 bindCameraUseCases()
@@ -228,7 +246,12 @@ class CameraXPreview(
 
         val resolution = if (isPhotoCapture) {
             imageQualityManager.getUserSelectedResolution(cameraSelector).also {
-                listener.displaySelectedResolution(it.toResolutionOption())
+                val isCustomResolution = config.customPhotoWidth > 0 && config.customPhotoHeight > 0
+                if (isCustomResolution) {
+                    listener.displaySelectedCustomPhotoResolution(it.width, it.height)
+                } else {
+                    listener.displaySelectedResolution(it.toResolutionOption())
+                }
             }
         } else {
             val selectedQuality = videoQualityManager.getUserSelectedQuality(cameraSelector).also {
@@ -246,9 +269,9 @@ class CameraXPreview(
 
         val previewUseCase = buildPreview(targetResolution, rotation)
         val captureUseCase = getCaptureUseCase(targetResolution, rotation)
-        val analysisUseCase = if (config.barcodeScanner) buildImageAnalysis(rotation) else null
 
         cameraProvider.unbindAll()
+        val bindingCameraSelector = getEffectiveCameraSelector()
         camera = if (isFullSize) {
             val metrics = windowMetricsCalculator.computeCurrentWindowMetrics(activity).bounds
             val screenWidth = metrics.width()
@@ -258,20 +281,18 @@ class CameraXPreview(
             val useCaseGroupBuilder = UseCaseGroup.Builder()
                 .addUseCase(previewUseCase)
                 .addUseCase(captureUseCase)
-            analysisUseCase?.let { useCaseGroupBuilder.addUseCase(it) }
 
             cameraProvider.bindToLifecycle(
                 activity,
-                cameraSelector,
+                bindingCameraSelector,
                 useCaseGroupBuilder.setViewPort(viewPort).build(),
             )
         } else {
             cameraProvider.bindToLifecycle(
                 activity,
-                cameraSelector,
+                bindingCameraSelector,
                 previewUseCase,
                 captureUseCase,
-                *listOfNotNull(analysisUseCase).toTypedArray(),
             )
         }
         preview = previewUseCase
@@ -283,24 +304,136 @@ class CameraXPreview(
         startCamera()
     }
 
-    private fun buildImageAnalysis(rotation: Int): ImageAnalysis {
-        val resolutionSelector = ResolutionSelector.Builder()
-            .setResolutionStrategy(
-                ResolutionStrategy(
-                    Size(BARCODE_ANALYSIS_WIDTH, BARCODE_ANALYSIS_HEIGHT),
-                    FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
-                )
-            )
-            .build()
+    override fun showEnhancementOptions() {
+        val provider = cameraProvider
+        if (provider == null) {
+            return
+        }
 
-        return ImageAnalysis.Builder()
-            .setResolutionSelector(resolutionSelector)
-            .setTargetRotation(rotation)
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .apply {
-                setAnalyzer(barcodeExecutor, BarcodeAnalyzer(listener::onBarcodeDetected))
+        val manager = extensionsManager
+        if (manager != null) {
+            presentEnhancementOptions()
+            return
+        }
+
+        ensureExtensionsManager(provider) {
+            presentEnhancementOptions()
+        }
+    }
+
+    private fun ensureExtensionsManager(
+        provider: ProcessCameraProvider,
+        onReady: (ExtensionsManager?) -> Unit = {},
+    ) {
+        val manager = extensionsManager
+        if (manager != null) {
+            onReady(manager)
+            return
+        }
+
+        val future = extensionsManagerFuture
+        if (future != null) {
+            extensionsManagerCallbacks.add(onReady)
+            return
+        }
+
+        val newFuture = ExtensionsManager
+            .getInstanceAsync(activity.applicationContext, provider)
+            .also { extensionsManagerFuture = it }
+        extensionsManagerCallbacks.add(onReady)
+
+        newFuture.addListener({
+            val loadedManager = runCatching { newFuture.get() }.getOrNull()
+            val shouldRebind = extensionsManager == null &&
+                    loadedManager != null &&
+                    config.photoEnhancementMode != ENHANCEMENT_OFF &&
+                    config.photoEnhancementMode != ENHANCEMENT_NIGHT_FUSION &&
+                    isPhotoCapture
+            extensionsManager = loadedManager
+            if (shouldRebind) {
+                startCamera()
             }
+            val callbacks = extensionsManagerCallbacks.toList()
+            extensionsManagerCallbacks.clear()
+            callbacks.forEach { it(loadedManager) }
+        }, mainExecutor)
+    }
+
+    private fun presentEnhancementOptions() {
+        val manager = extensionsManager
+        val availableModes = if (manager == null) {
+            emptyList()
+        } else {
+            enhancementModes.filter { mode ->
+                runCatching { manager.isExtensionAvailable(cameraSelector, mode) }.getOrDefault(false)
+            }
+        }
+        val entries = mutableListOf(
+            ENHANCEMENT_NIGHT_FUSION to activity.getString(R.string.enhancement_night_fusion)
+        )
+        entries.addAll(availableModes.map { mode -> mode to getEnhancementLabel(mode) })
+        listener.showEnhancementOptions(entries, config.photoEnhancementMode) { selected ->
+            if (selected != config.photoEnhancementMode) {
+                config.photoEnhancementMode = selected
+                startCamera()
+            }
+        }
+    }
+
+    private fun getEnhancementLabel(mode: Int): String {
+        return when (mode) {
+            ENHANCEMENT_NIGHT_FUSION -> activity.getString(R.string.enhancement_night_fusion)
+            ExtensionMode.HDR -> activity.getString(R.string.enhancement_hdr)
+            ExtensionMode.NIGHT -> activity.getString(R.string.enhancement_night)
+            ExtensionMode.BOKEH -> activity.getString(R.string.enhancement_bokeh)
+            ExtensionMode.FACE_RETOUCH -> activity.getString(R.string.enhancement_face_retouch)
+            else -> activity.getString(R.string.enhancement_off)
+        }
+    }
+
+    private fun getEffectiveCameraSelector(): CameraSelector {
+        val mode = config.photoEnhancementMode
+        val manager = extensionsManager
+        if (isPhotoCapture &&
+            mode != ENHANCEMENT_OFF &&
+            mode != ENHANCEMENT_NIGHT_FUSION &&
+            manager != null
+        ) {
+            val hasExtension = runCatching {
+                manager.isExtensionAvailable(cameraSelector, mode)
+            }.getOrDefault(false)
+            if (hasExtension) {
+                return runCatching {
+                    manager.getExtensionEnabledCameraSelector(cameraSelector, mode)
+                }.getOrDefault(cameraSelector)
+            }
+        }
+        return getBindingCameraSelector()
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun getBindingCameraSelector(): CameraSelector {
+        val sensorId = if (isPhotoCapture) config.photoSensorId else null
+        if (sensorId == null) {
+            return cameraSelector
+        }
+
+        val desiredFacing = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) {
+            CameraMetadata.LENS_FACING_FRONT
+        } else {
+            CameraMetadata.LENS_FACING_BACK
+        }
+
+        return CameraSelector.Builder()
+            .addCameraFilter { infos ->
+                val matched = infos.filter { Camera2CameraInfo.from(it).cameraId == sensorId }
+                if (matched.isNotEmpty()) {
+                    matched
+                } else {
+                    infos.filter { it.lensFacing == desiredFacing }
+                }
+            }
+            .build()
     }
 
     private fun buildPreview(resolution: Size, rotation: Int): Preview {
@@ -530,7 +663,7 @@ class CameraXPreview(
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        barcodeExecutor.shutdown()
+        fusionExecutor.shutdown()
     }
 
     override fun isInPhotoMode(): Boolean {
@@ -538,18 +671,59 @@ class CameraXPreview(
     }
 
     override fun showChangeResolution() {
-        val selectedResolution = if (isPhotoCapture) {
-            imageQualityManager.getUserSelectedResolution(cameraSelector).toResolutionOption()
+        if (isPhotoCapture) {
+            showPhotoQualityDialog()
         } else {
-            videoQualityManager.getUserSelectedQuality(cameraSelector).toResolutionOption()
-        }
-
-        if (!isPhotoCapture) {
             showVideoQualityFpsDialog()
-        } else {
-            val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
-                .map { it.toResolutionOption() }
-            showPhotoResolutionPicker(selectedResolution, resolutions)
+        }
+    }
+
+    private fun showPhotoQualityDialog() {
+        val sensors = imageQualityManager.getSensors(cameraSelector)
+        val selectedSensorId = config.photoSensorId?.takeIf { id -> sensors.any { it.cameraId == id } }
+        val resolutions = imageQualityManager.getSupportedResolutions(cameraSelector)
+        val maxSize = imageQualityManager.getMaxResolution(cameraSelector)
+        val maxFormatIndex = maxSize
+            ?.let { size -> resolutions.indexOfFirst { it.pixels == size.pixels } }
+            ?.takeIf { it >= 0 } ?: NO_FORMAT_INDEX
+        val isCustomSelected = config.customPhotoWidth > 0 && config.customPhotoHeight > 0
+        val selectedFormatIndex = mediaSizeStore.getCurrentSizeIndex(true, isFrontCameraInUse())
+            .coerceIn(0, resolutions.lastIndex)
+
+        listener.showPhotoQualityDialog(
+            sensors = sensors,
+            selectedSensorId = selectedSensorId,
+            formatLabels = resolutions.map { size ->
+                if (size.isFullScreen) {
+                    activity.getString(R.string.full_format)
+                } else {
+                    size.getAspectRatio(activity.applicationContext)
+                }
+            },
+            maxFormatIndex = maxFormatIndex,
+            selectedFormatIndex = selectedFormatIndex,
+            isCustomSelected = isCustomSelected,
+            customWidth = config.customPhotoWidth,
+            customHeight = config.customPhotoHeight,
+        ) { sensorId, formatIndex, customWidth, customHeight, changed ->
+            if (changed) {
+                config.photoSensorId = sensorId
+                if (formatIndex == FORMAT_CUSTOM && customWidth > 0 && customHeight > 0) {
+                    val effectiveSize = imageQualityManager.clampCustomSize(
+                        customWidth,
+                        customHeight,
+                        imageQualityManager.getMaxResolution(cameraSelector)
+                    )
+                    config.customPhotoWidth = effectiveSize.width
+                    config.customPhotoHeight = effectiveSize.height
+                } else {
+                    config.customPhotoWidth = 0
+                    config.customPhotoHeight = 0
+                    mediaSizeStore.storeSize(true, isFrontCameraInUse(), formatIndex.coerceAtLeast(0))
+                }
+                currentRecording?.stop()
+                startCamera()
+            }
         }
     }
 
@@ -572,45 +746,6 @@ class CameraXPreview(
                 currentRecording?.stop()
                 startCamera()
             }
-        }
-    }
-
-    private fun showPhotoResolutionPicker(
-        selectedResolution: ResolutionOption,
-        resolutions: List<ResolutionOption>,
-    ) {
-        if (resolutions.size > 2) {
-            listener.showImageSizes(
-                selectedResolution = selectedResolution,
-                resolutions = resolutions,
-                isPhotoCapture = isPhotoCapture,
-                isFrontCamera = isFrontCameraInUse()
-            ) { index, changed ->
-                mediaSizeStore.storeSize(isPhotoCapture, isFrontCameraInUse(), index)
-                if (changed) {
-                    currentRecording?.stop()
-                    startCamera()
-                }
-            }
-        } else {
-            toggleResolutions(resolutions)
-        }
-    }
-
-    private fun toggleResolutions(resolutions: List<ResolutionOption>) {
-        if (resolutions.size >= 2) {
-            val currentIndex =
-                mediaSizeStore.getCurrentSizeIndex(isPhotoCapture, isFrontCameraInUse())
-
-            val nextIndex = if (currentIndex >= resolutions.lastIndex) {
-                0
-            } else {
-                currentIndex + 1
-            }
-
-            mediaSizeStore.storeSize(isPhotoCapture, isFrontCameraInUse(), nextIndex)
-            currentRecording?.stop()
-            startCamera()
         }
     }
 
@@ -675,6 +810,11 @@ class CameraXPreview(
             return
         }
 
+        if (isPhotoCapture && config.photoEnhancementMode == ENHANCEMENT_NIGHT_FUSION) {
+            captureFusionBurst()
+            return
+        }
+
         val imageCapture = imageCapture
 
         val metadata = Metadata().apply {
@@ -732,6 +872,110 @@ class CameraXPreview(
     private fun handleImageCaptureError(exception: ImageCaptureException) {
         listener.onPhotoCaptureEnd()
         cameraErrorHandler.handleImageCaptureError(exception.imageCaptureError)
+    }
+
+    private fun captureFusionBurst() {
+        if (isFusionCaptureInProgress) {
+            return
+        }
+
+        val imageCapture = imageCapture ?: return
+        isFusionCaptureInProgress = true
+        listener.shutterAnimation()
+        playShutterSoundIfEnabled()
+
+        val metadata = Metadata().apply {
+            isReversedHorizontal = isFrontCameraInUse() && config.flipPhotos
+            if (config.savePhotoVideoLocation) {
+                location = simpleLocationManager?.getLocation()
+            }
+        }
+        val mediaOutput = mediaOutputHelper.getImageMediaOutput()
+        val frames = mutableListOf<ByteArray>()
+        captureFusionFrame(imageCapture, frames) {
+            finishFusionCapture(frames, mediaOutput, metadata)
+        }
+    }
+
+    private fun captureFusionFrame(
+        imageCapture: ImageCapture,
+        frames: MutableList<ByteArray>,
+        onFinished: () -> Unit,
+    ) {
+        imageCapture.takePicture(mainExecutor, object : OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                image.use {
+                    frames.add(ImageUtil.jpegImageToJpegByteArray(image))
+                }
+                if (frames.size < FUSION_FRAME_COUNT) {
+                    captureFusionFrame(imageCapture, frames, onFinished)
+                } else {
+                    onFinished()
+                }
+            }
+
+            override fun onError(exception: ImageCaptureException) {
+                onFinished()
+            }
+        })
+    }
+
+    private fun finishFusionCapture(
+        frames: List<ByteArray>,
+        mediaOutput: MediaOutput.ImageCaptureOutput,
+        metadata: Metadata,
+    ) {
+        if (frames.size < MIN_FUSION_FRAMES) {
+            activity.runOnUiThread {
+                endFusionCapture()
+                cameraErrorHandler.handleImageCaptureError(ERROR_CAPTURE_FAILED)
+            }
+            return
+        }
+
+        fusionExecutor.execute {
+            val fusedBitmap = NightFusionProcessor.fuse(frames, FUSION_MAX_WORKING_PIXELS)
+            if (fusedBitmap == null) {
+                activity.runOnUiThread {
+                    endFusionCapture()
+                    cameraErrorHandler.handleImageCaptureError(ERROR_CAPTURE_FAILED)
+                }
+                return@execute
+            }
+
+            if (mediaOutput is MediaOutput.BitmapOutput) {
+                activity.runOnUiThread {
+                    endFusionCapture()
+                    listener.onImageCaptured(fusedBitmap)
+                }
+            } else {
+                FusedImageSaver.save(
+                    contentResolver = contentResolver,
+                    bitmap = fusedBitmap,
+                    mediaOutput = mediaOutput,
+                    metadata = metadata,
+                    jpegQuality = config.photoQuality,
+                    saveExifAttributes = config.savePhotoMetadata,
+                    onImageSaved = { savedUri ->
+                        activity.runOnUiThread {
+                            endFusionCapture()
+                            listener.onMediaSaved(savedUri)
+                        }
+                    },
+                    onError = { exception ->
+                        activity.runOnUiThread {
+                            endFusionCapture()
+                            cameraErrorHandler.handleImageCaptureError(exception.imageCaptureError)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun endFusionCapture() {
+        isFusionCaptureInProgress = false
+        listener.onPhotoCaptureEnd()
     }
 
     override fun initPhotoMode() {
